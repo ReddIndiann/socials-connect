@@ -1,0 +1,68 @@
+export type SocialPlatform =
+  | 'instagram'
+  | 'tiktok'
+  | 'snapchat'
+  | 'youtube'
+  | 'x'
+  | 'linkedin'
+  | 'github'
+  | 'website'
+  | 'email'
+  | 'whatsapp'
+  | 'spotify';
+
+export type ThemeId = 'midnight' | 'aurora' | 'minimal' | 'sunset';
+
+export interface SocialLink {
+  id: string;
+  platform: SocialPlatform;
+  label: string;
+  url: string;
+  clicks?: number;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+}
+
+export interface UserProfile {
+  handle: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
+  location?: string;
+  phone?: string;
+  phones?: string[];
+  badge?: string;
+  theme: ThemeId;
+  links: SocialLink[];
+  nfcTaps: number;
+}
+
+export interface NfcProduct {
+  id: string;
+  name: string;
+  tagline: string;
+  price: string;
+  material: string;
+  badge?: string;
+  gradient: string;
+}
+
+export type OrderStatus = 'pending' | 'programmed' | 'shipped';
+
+export interface CardOrder {
+  id: string;
+  handle: string;
+  displayName: string;
+  profileUrl: string;
+  cardId: string;
+  cardName: string;
+  shippingName: string;
+  phone: string;
+  shippingAddress: string;
+  status: OrderStatus;
+  createdAt: string;
+}
