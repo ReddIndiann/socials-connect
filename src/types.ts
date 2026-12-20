@@ -9,7 +9,14 @@ export type SocialPlatform =
   | 'website'
   | 'email'
   | 'whatsapp'
-  | 'spotify';
+  | 'spotify'
+  | 'applemusic'
+  | 'audiomack'
+  | 'phone'
+  | 'facebook'
+  | 'telegram'
+  | 'behance'
+  | 'dribbble';
 
 export type ThemeId =
   | 'midnight'
@@ -51,6 +58,7 @@ export interface UserProfile {
   spotlightUrl?: string;
   allowContactBack?: boolean;
   theme: ThemeId;
+  photoLayout?: 'split' | 'large-circle' | 'small-circle' | 'banner';
   links: SocialLink[];
   nfcTaps: number;
 }

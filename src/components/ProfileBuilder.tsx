@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import QRCode from 'qrcode';
-import { ArrowDown, ArrowUp, Check, Copy, CreditCard, Download, Eye, Link2, Pencil, Plus, QrCode, Save, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, Copy, CreditCard, Download, Eye, Layout, Link2, Pencil, Plus, QrCode, Save, Share2, Trash2, Upload, User } from 'lucide-react';
 import { NFC_PRODUCTS, THEME_STYLES } from '../data/mockProfiles';
 import { CardOrder, SocialLink, SocialPlatform, ThemeId, UserProfile } from '../types';
 import { PhonePreview } from './PhonePreview';
+import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META, SocialIcon } from './SocialIcon';
 
 interface ProfileBuilderProps {
@@ -37,6 +38,27 @@ export function ProfileBuilder({
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
+  const [cardLogoUrl, setCardLogoUrl] = useState<string>('');
+  const [liveTaps, setLiveTaps] = useState<number>(profile.nfcTaps ?? 0);
+
+  useEffect(() => {
+    setLiveTaps(profile.nfcTaps ?? 0);
+  }, [profile.nfcTaps]);
+
+  useEffect(() => {
+    if (!user || !profile.handle) return;
+    const ref = doc(db, 'profiles', profile.handle.toLowerCase());
+    const unsub = onSnapshot(ref, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as Partial<UserProfile>;
+        if (typeof data.nfcTaps === 'number') {
+          setLiveTaps(data.nfcTaps);
+        }
+      }
+    });
+    return () => unsub();
+  }, [user, profile.handle]);
+  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [suggestedHandles, setSuggestedHandles] = useState<string[]>([]);
 
   useEffect(() => {
@@ -81,7 +103,7 @@ export function ProfileBuilder({
       clearTimeout(timer);
     };
   }, [profile.displayName, profile.handle]);
-  const [activeSection, setActiveSection] = useState<'profile' | 'links' | 'theme' | 'share' | 'order'>('profile');
+  const [activeSection, setActiveSection] = useState<'profile' | 'links' | 'theme' | 'share' | 'order' | null>(null);
   const [selectedCardId, setSelectedCardId] = useState(NFC_PRODUCTS[0].id);
   const [shippingName, setShippingName] = useState(user?.displayName || profile.displayName);
   const [phone, setPhone] = useState('');
@@ -200,14 +222,14 @@ export function ProfileBuilder({
       </div>
 
       {/* Mobile Edit / Preview Switcher */}
-      <div className="mb-6 grid grid-cols-2 rounded-xl border border-[#E5E5E5] bg-white p-1 lg:hidden">
+      <div className="mb-6 grid grid-cols-2 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm lg:hidden">
         <button
           type="button"
           onClick={() => setMobileTab('edit')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition cursor-pointer ${
             mobileTab === 'edit'
-              ? 'bg-[#000000] text-[#FAFAFA]'
-              : 'text-[#525252] hover:text-[#000000]'
+              ? 'bg-[#0f172a] text-white shadow-sm'
+              : 'text-slate-500 hover:text-[#0f172a]'
           }`}
         >
           <Pencil className="h-3.5 w-3.5" />
@@ -227,36 +249,119 @@ export function ProfileBuilder({
         </button>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-        {/* Left: Editor */}
+      <div className="grid gap-8 lg:grid-cols-12 lg:gap-8">
+        {/* Left Sidebar (Menu List or Full-Width Active Section) */}
         <div
-          className={`space-y-5 lg:col-span-7 ${
-            mobileTab === 'preview' ? 'hidden lg:block' : 'block'
+          className={`space-y-4 lg:order-1 ${
+            activeSection === null
+              ? `lg:col-span-4 ${mobileTab === 'preview' ? 'hidden lg:block' : 'block'}`
+              : 'lg:col-span-12 mx-auto w-full max-w-4xl'
           }`}
         >
-          {/* Section Tabs */}
-          <div className="flex flex-nowrap overflow-x-auto gap-1.5 rounded-xl border border-neutral-200 bg-white p-1.5">
-            {[
-              { id: 'profile', label: 'Profile' },
-              { id: 'links', label: `Social Links (${profile.links.length})` },
-              { id: 'theme', label: 'Theme' },
-              { id: 'share', label: 'NFC & QR' },
-              { id: 'order', label: 'Order Card' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveSection(tab.id as typeof activeSection)}
-                className={`shrink-0 whitespace-nowrap sm:flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer ${
-                  activeSection === tab.id
-                    ? 'bg-blue-400 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          {activeSection === null ? (
+            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-5 py-2.5">
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-700">
+                  Edit
+                </p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {[
+                  {
+                    id: 'profile',
+                    icon: User,
+                    title: 'Bio & Details',
+                    desc: 'Help others learn more about you.',
+                  },
+                  {
+                    id: 'links',
+                    icon: Share2,
+                    title: `Social Links (${profile.links.length})`,
+                    desc: 'Connect your social media profiles.',
+                  },
+                  {
+                    id: 'theme',
+                    icon: Layout,
+                    title: 'Appearance',
+                    desc: 'Change your layout or photo.',
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() =>
+                        setActiveSection(item.id as 'profile' | 'links' | 'theme' | 'share' | 'order')
+                      }
+                      className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-slate-50 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-4 min-w-0">
+                        <Icon className="h-5 w-5 shrink-0 text-[#4b93f7]" />
+                        <div className="min-w-0">
+                          <p className="text-base font-bold text-[#0f172a]">{item.title}</p>
+                          <p className="truncate text-sm font-medium text-slate-600">{item.desc}</p>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="border-y border-slate-100 bg-slate-50/50 px-5 py-2.5">
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-700">
+                  Manage
+                </p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {[
+                  {
+                    id: 'share',
+                    icon: QrCode,
+                    title: 'NFC & QR',
+                    desc: 'Copy your card link or download QR.',
+                  },
+                  {
+                    id: 'order',
+                    icon: CreditCard,
+                    title: 'Order Card',
+                    desc: 'Request a physical NFC card.',
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() =>
+                        setActiveSection(item.id as 'profile' | 'links' | 'theme' | 'share' | 'order')
+                      }
+                      className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-slate-50 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-4 min-w-0">
+                        <Icon className="h-5 w-5 shrink-0 text-[#4b93f7]" />
+                        <div className="min-w-0">
+                          <p className="text-base font-bold text-[#0f172a]">{item.title}</p>
+                          <p className="truncate text-sm font-medium text-slate-600">{item.desc}</p>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActiveSection(null)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1a2332] shadow-sm border border-slate-200/80 hover:bg-slate-50 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to menu
+            </button>
+          )}
 
           {/* Your NFC Card Link & QR Backup */}
           {activeSection === 'share' && (
@@ -266,9 +371,11 @@ export function ProfileBuilder({
                 <Link2 className="h-3.5 w-3.5 text-[#60A5FA]" />
                 Your NFC Card Link (paste into NFC Tools)
               </div>
-              <span className="rounded-full bg-[#FAFAFA] border border-[#E5E5E5] px-2.5 py-0.5 font-mono-tech text-[11px] text-[#000000]">
-                {profile.nfcTaps ?? 0} taps
-              </span>
+              {user && (
+                <span className="rounded-full bg-[#FAFAFA] border border-[#E5E5E5] px-2.5 py-0.5 font-mono-tech text-[11px] text-[#000000]">
+                  {liveTaps} taps
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <input
@@ -372,8 +479,8 @@ export function ProfileBuilder({
           {/* Profile Details */}
           {activeSection === 'profile' && (
           <>
-          <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4 sm:p-6 space-y-4">
-            <h2 className="font-display text-base font-bold text-[#000000]">Profile Details</h2>
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_36px_rgba(15,23,42,0.05)] sm:p-7 space-y-5">
+            <h2 className="font-display text-lg font-bold tracking-tight text-[#0f172a]">Profile Details</h2>
 
             {/* Profile Photo Upload */}
             <div className="flex items-center gap-4">
@@ -656,10 +763,10 @@ export function ProfileBuilder({
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#525252]">Bio</label>
               <textarea
-                rows={2}
+                rows={5}
                 value={profile.bio}
                 onChange={(e) => updateField('bio', e.target.value)}
-                className="w-full min-w-0 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#000000] outline-none focus:border-[#000000]"
+                className="w-full min-w-0 min-h-[120px] resize-y rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#000000] outline-none focus:border-[#000000]"
               />
             </div>
           </div>
@@ -677,33 +784,100 @@ export function ProfileBuilder({
           </>
           )}
 
-          {/* Page Theme Picker */}
+          {/* Photo & Text Layout Picker */}
           {activeSection === 'theme' && (
-          <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4 sm:p-6">
-            <h2 className="font-display text-base font-bold text-[#000000] mb-4">Page Theme</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {THEMES.map((id) => {
-                const t = THEME_STYLES[id];
-                const active = profile.theme === id;
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_36px_rgba(15,23,42,0.05)] sm:p-7">
+            <h2 className="font-display text-lg font-bold tracking-tight text-[#0f172a] mb-1">
+              Photo &amp; Text Layout
+            </h2>
+            <p className="text-xs text-slate-500 mb-5">
+              Choose how your photo and name appear at the top of your page.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[
+                {
+                  id: 'split',
+                  name: 'Compact Split',
+                  desc: 'Small rounded-square photo beside your name.',
+                },
+                {
+                  id: 'large-circle',
+                  name: 'Large Circle',
+                  desc: 'Centered large circular avatar above your name.',
+                },
+                {
+                  id: 'small-circle',
+                  name: 'Small Circle',
+                  desc: 'Compact circular avatar beside your name.',
+                },
+                {
+                  id: 'banner',
+                  name: 'Full Banner',
+                  desc: 'Wide cover photo at the top above your bio.',
+                },
+              ].map((opt) => {
+                const active = (profile.photoLayout || 'split') === opt.id;
                 return (
                   <button
-                    key={id}
+                    key={opt.id}
                     type="button"
-                    onClick={() => updateField('theme', id)}
-                    className={`rounded-xl border p-2.5 sm:p-3 text-left transition cursor-pointer ${
+                    onClick={() =>
+                      updateField(
+                        'photoLayout',
+                        opt.id as 'split' | 'large-circle' | 'small-circle' | 'banner'
+                      )
+                    }
+                    className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
                       active
-                        ? 'border-[#000000] bg-[#FAFAFA]'
-                        : 'border-[#E5E5E5] bg-white hover:border-[#D4D4D4]'
+                        ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
                     }`}
                   >
-                    <div className={`mb-2 h-8 w-full rounded-lg ${t.bg} border border-black/10`} />
-                    <span className="block truncate text-xs font-semibold text-[#000000]">
-                      {t.name}
+                    <span className="block text-sm font-semibold text-[#0f172a]">
+                      {opt.name}
                     </span>
+                    <span className="mt-1 block text-xs text-slate-500">{opt.desc}</span>
                   </button>
                 );
               })}
             </div>
+
+            {selectedCardId === 'custom-logo' && (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
+                <label className="block text-xs font-semibold text-[#0f172a] mb-2">
+                  Upload Logo Image (PNG, JPG, SVG, or WebP)
+                </label>
+                <div className="flex items-center gap-4">
+                  {cardLogoUrl && (
+                    <img
+                      src={cardLogoUrl}
+                      alt="Card Logo"
+                      className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-1"
+                    />
+                  )}
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0f172a] shadow-sm hover:bg-slate-50 cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    {cardLogoUrl ? 'Change Logo' : 'Choose Logo File'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setCardLogoUrl(reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-end pt-4">
               <button
@@ -802,20 +976,20 @@ export function ProfileBuilder({
                   </div>
 
                   {/* Label + URL */}
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <input
                       type="text"
                       value={link.label}
                       onChange={(e) => updateLink(link.id, { label: e.target.value })}
                       placeholder="Button label"
-                      className="w-full min-w-0 rounded-lg border border-[#D4D4D4] bg-white px-3 py-2 text-xs text-[#000000] outline-none focus:border-[#000000]"
+                      className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-[#0f172a] outline-none focus:border-[#0f172a]"
                     />
                     <input
                       type="url"
                       value={link.url}
                       onChange={(e) => updateLink(link.id, { url: e.target.value })}
                       placeholder={PLATFORM_META[link.platform].placeholder}
-                      className="w-full min-w-0 rounded-lg border border-[#D4D4D4] bg-white px-3 py-2 text-xs text-[#525252] outline-none focus:border-[#000000]"
+                      className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none focus:border-[#0f172a]"
                     />
                   </div>
                 </div>
@@ -828,7 +1002,7 @@ export function ProfileBuilder({
                 onClick={() => setActiveSection('theme')}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
               >
-                Next: Theme →
+                Next: Layout →
               </button>
             </div>
           </div>
@@ -880,6 +1054,43 @@ export function ProfileBuilder({
                 );
               })}
             </div>
+
+            {selectedCardId === 'custom-logo' && (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
+                <label className="block text-xs font-semibold text-[#0f172a] mb-2">
+                  Upload Logo Image (PNG, JPG, SVG, or WebP)
+                </label>
+                <div className="flex items-center gap-4">
+                  {cardLogoUrl && (
+                    <img
+                      src={cardLogoUrl}
+                      alt="Card Logo"
+                      className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-1"
+                    />
+                  )}
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0f172a] shadow-sm hover:bg-slate-50 cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    {cardLogoUrl ? 'Change Logo' : 'Choose Logo File'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setCardLogoUrl(reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -966,19 +1177,64 @@ export function ProfileBuilder({
           )}
         </div>
 
-        {/* Right: Live Phone Preview */}
-        <div
-          className={`lg:col-span-5 ${
-            mobileTab === 'edit' ? 'hidden lg:block' : 'block'
-          }`}
-        >
-          <div className="lg:sticky lg:top-24 rounded-3xl border border-[#E5E5E5] bg-[#F5F5F5]/60 p-5 sm:p-6 flex flex-col items-center">
-            <span className="mb-4 font-mono-tech text-[10px] tracking-widest uppercase text-[#525252]">
-              Live Preview
-            </span>
-            <PhonePreview profile={profile} compact />
+        {/* Right: Live Page Preview (hidden while editing a section) */}
+        {activeSection === null && (
+          <div
+            className={`lg:order-2 lg:col-span-8 ${
+              mobileTab === 'edit' ? 'hidden lg:block' : 'block'
+            }`}
+          >
+          <div className="lg:sticky lg:top-24 rounded-3xl border border-slate-200/80 bg-[#eef3f8]/70 p-4 sm:p-5 flex flex-col items-center">
+            <div className="mb-4 flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-mono-tech text-[10px] tracking-widest uppercase text-slate-500">
+                  Live Preview
+                </span>
+                <button
+                  type="button"
+                  onClick={copyNfcLink}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {copiedLink ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                  {copiedLink ? 'Copied!' : `Copy link (${profile.handle || 'you'})`}
+                </button>
+              </div>
+              <div className="inline-flex rounded-full bg-white p-1 shadow-sm border border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode('desktop')}
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    previewMode === 'desktop'
+                      ? 'bg-[#0f172a] text-white'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  Desktop
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode('mobile')}
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    previewMode === 'mobile'
+                      ? 'bg-[#0f172a] text-white'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  Mobile
+                </button>
+              </div>
+            </div>
+
+            {previewMode === 'desktop' ? (
+              <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                <AboutPage profile={profile} frame />
+              </div>
+            ) : (
+              <PhonePreview profile={profile} compact />
+            )}
           </div>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

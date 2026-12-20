@@ -149,18 +149,18 @@ export function AdminOrders({
   const shippedCount = orders.filter((o) => o.status === 'shipped').length;
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#eef3f8] flex flex-col lg:flex-row">
       {/* Admin Sidebar */}
-      <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#D6E0EE] bg-white flex flex-col justify-between">
-        <div className="p-4 sm:p-5">
-          <div className="flex items-center justify-between lg:justify-start gap-2.5 pb-4 border-b border-[#D6E0EE]">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#021849] text-[#F4F7FB] font-mono-tech text-xs font-bold">
-                TL
+      <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-white flex flex-col justify-between">
+        <div className="p-5 sm:p-6">
+          <div className="flex items-center justify-between lg:justify-start gap-3 pb-5 border-b border-slate-100">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0f172a] text-white font-mono-tech text-xs font-bold">
+                EC
               </span>
               <div>
-                <p className="font-display text-sm font-bold text-[#021849]">eazzzyconnect Admin</p>
-                <p className="font-mono-tech text-[10px] text-[#4A5D7A]">a@gmail.com</p>
+                <p className="font-display text-sm font-bold text-[#0f172a]">eazzzyconnect</p>
+                <p className="font-mono-tech text-[11px] text-slate-500">Admin Console</p>
               </div>
             </div>
           </div>
@@ -170,8 +170,8 @@ export function AdminOrders({
               type="button"
               onClick={() => setTab('orders')}
               className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition whitespace-nowrap cursor-pointer ${tab === 'orders'
-                ? 'bg-[#021849] text-[#F4F7FB]'
-                : 'text-[#4A5D7A] hover:bg-[#F4F7FB] hover:text-[#021849]'
+                ? 'bg-[#0f172a] text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0f172a]'
                 }`}
             >
               <span className="inline-flex items-center gap-2">

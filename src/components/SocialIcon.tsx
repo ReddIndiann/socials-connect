@@ -28,6 +28,13 @@ export const PLATFORM_META: Record<
   email: { label: 'Email', color: 'text-amber-400', placeholder: 'mailto:you@example.com' },
   whatsapp: { label: 'WhatsApp', color: 'text-emerald-400', placeholder: 'https://wa.me/1234567890' },
   spotify: { label: 'Spotify', color: 'text-green-400', placeholder: 'https://open.spotify.com/...' },
+  applemusic: { label: 'Apple Music', color: 'text-rose-500', placeholder: 'https://music.apple.com/...' },
+  audiomack: { label: 'Audiomack', color: 'text-amber-500', placeholder: 'https://audiomack.com/...' },
+  phone: { label: 'Phone Number', color: 'text-emerald-500', placeholder: 'tel:+233240000000' },
+  facebook: { label: 'Facebook', color: 'text-blue-600', placeholder: 'https://facebook.com/...' },
+  telegram: { label: 'Telegram', color: 'text-sky-500', placeholder: 'https://t.me/username' },
+  behance: { label: 'Behance', color: 'text-blue-500', placeholder: 'https://behance.net/...' },
+  dribbble: { label: 'Dribbble', color: 'text-pink-500', placeholder: 'https://dribbble.com/...' },
 };
 
 export function SocialIcon({

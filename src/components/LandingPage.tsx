@@ -108,12 +108,15 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
         </p>
       </section>
 
-      <section id="features" className="mx-auto max-w-5xl px-4 py-20 sm:px-6">
+      <section id="features" className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
         <div className="grid gap-8 md:grid-cols-3">
           {features.map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.title} className="rounded-2xl bg-white p-8 shadow-sm">
+              <div
+                key={item.title}
+                className="flex min-h-[280px] flex-col justify-center rounded-2xl bg-white p-10 shadow-sm transition-all duration-200 hover:scale-[1.03] hover:bg-gradient-to-br hover:from-white hover:to-[#dbeafe]/70 hover:shadow-md hover:ring-1 hover:ring-[#4b93f7]/30"
+              >
                 <div className={`flex h-12 w-12 items-center justify-center rounded-xl text-white ${item.color}`}>
                   <Icon className="h-5 w-5" />
                 </div>
@@ -125,18 +128,37 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-4 py-20 sm:px-6">
-        <h2 className="text-center text-3xl font-bold tracking-tight text-[#161d2b]">Simple to set up.</h2>
-        <div className="mt-12 grid gap-8 md:grid-cols-3">
+      <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
+        <div className="text-center">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#2563eb]">
+            How it works
+          </p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#161d2b] sm:text-4xl">
+            Simple to set up.
+          </h2>
+          <p className="mx-auto mt-3 max-w-md text-base text-[#5c6778]">
+            Go from zero to a live, shareable page in under two minutes.
+          </p>
+        </div>
+
+        <div className="mt-14 grid gap-8 md:grid-cols-3">
           {[
-            ['1', 'Create your page', 'Add your name, photo, and links.'],
-            ['2', 'Share the link', 'Send it, or put it on a card.'],
-            ['3', 'Keep it current', 'Edit anytime. The link stays the same.'],
+            ['01', 'Create your page', 'Add your name, photo, bio, and all the links you want people to find.'],
+            ['02', 'Share the link', 'Send your URL, download your QR code, or tap it straight from an NFC card.'],
+            ['03', 'Keep it current', 'Update your details anytime. Your link and physical card stay the same forever.'],
           ].map(([n, title, text]) => (
-            <div key={n} className="rounded-2xl bg-white p-8 text-center shadow-sm">
-              <p className="text-2xl font-bold text-[#4b93f7]">{n}</p>
-              <h3 className="mt-3 text-lg font-semibold text-[#161d2b]">{title}</h3>
-              <p className="mt-2 text-base text-[#5c6778]">{text}</p>
+            <div
+              key={n}
+              className="relative overflow-hidden rounded-2xl bg-white p-10 text-left shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-6 top-4 text-6xl font-extrabold tracking-tighter text-[#eef3f8]"
+              >
+                {n}
+              </span>
+              <h3 className="relative mt-2 text-xl font-semibold text-[#161d2b]">{title}</h3>
+              <p className="relative mt-3 text-base leading-relaxed text-[#5c6778]">{text}</p>
             </div>
           ))}
         </div>
@@ -253,38 +275,6 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
         </div>
       </section>
 
-      <section id="pricing" className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <h2 className="text-center text-3xl font-bold tracking-tight">Pricing</h2>
-        <p className="mt-2 text-center text-sm text-[#5c6778]">Start free. Add a card when you want one.</p>
-        <div className="mt-8 grid gap-5 sm:grid-cols-2">
-          {plans.map((plan) => (
-            <div
-              key={plan.name}
-              className={`rounded-2xl bg-white p-7 shadow-sm ${plan.popular ? 'ring-2 ring-[#1b2330]' : ''}`}
-            >
-              {plan.popular && (
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#4b93f7]">Most popular</p>
-              )}
-              <h3 className="mt-1 text-lg font-semibold">{plan.name}</h3>
-              <p className="mt-2 text-3xl font-bold">{plan.price}</p>
-              <p className="mt-1 text-sm text-[#5c6778]">{plan.note}</p>
-              <ul className="mt-5 space-y-2 text-sm text-[#3c4656]">
-                {plan.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={onOpenBuilder}
-                className="mt-6 w-full rounded-full bg-[#1b2330] py-2.5 text-sm font-semibold text-white hover:bg-[#2a3444] cursor-pointer"
-              >
-                Get Started
-              </button>
-            </div>
-          ))}
-        </div>
-      </section>
-
       <section className="bg-white py-20">
         <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
           <h2 className="text-3xl font-bold tracking-tight text-[#161d2b]">This could be you.</h2>
@@ -294,35 +284,73 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
           <div className="mt-10 grid gap-6 text-left md:grid-cols-3">
             {[
               {
-                name: 'Ama Mensah',
-                role: 'Product Designer',
-                handle: 'eazzzyconnect.io/ama',
-                bio: 'Sharing her portfolio, Dribbble, and booking link with one NFC tap at design meetups.',
+                name: 'Kwame Mensah',
+                headline: 'Product Designer and Creator in Accra, Ghana',
+                cta: 'Visit my portfolio',
+                bio: 'Hey, I’m Kwame. I design products and help teams ship clear, simple experiences. Tap my card or scan my code and you are here.',
+                location: 'Accra, Ghana',
+                avatar:
+                  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=240&q=80',
               },
               {
-                name: 'Kwame Boateng',
-                role: 'Real Estate Advisor',
-                handle: 'eazzzyconnect.io/kwame',
-                bio: 'Lets clients save his number and browse active listings straight from his card.',
+                name: 'Ama Serwaa',
+                headline: 'Brand Strategist & Founder in Kumasi',
+                cta: 'Book a discovery call',
+                bio: 'Helping growing businesses craft clear positioning and memorable visual identities. All my links and contact info in one tap.',
+                location: 'Kumasi, Ghana',
+                avatar:
+                  'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=240&q=80',
               },
               {
                 name: 'Nadia Osei',
-                role: 'Brand Photographer',
-                handle: 'eazzzyconnect.io/nadia',
-                bio: 'Uses her QR code and NFC card on set so clients can reach her and view recent shoots.',
+                headline: 'Editorial & Commercial Photographer',
+                cta: 'View recent shoots',
+                bio: 'Shooting portraits, campaigns, and brand stories across West Africa. Scan my code on set to grab my socials or save my number.',
+                location: 'Accra, Ghana',
+                avatar:
+                  'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=240&q=80',
               },
             ].map((member) => (
-              <button
-                key={member.handle}
-                type="button"
+              <div
+                key={member.name}
                 onClick={onSimulateTap}
-                className="rounded-2xl bg-[#eef3f8] p-7 text-left transition-colors hover:bg-[#e4ecf5] cursor-pointer"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md cursor-pointer"
               >
-                <p className="text-lg font-semibold text-[#161d2b]">{member.name}</p>
-                <p className="text-sm font-medium text-[#4b93f7]">{member.role}</p>
-                <p className="mt-3 text-sm leading-relaxed text-[#5c6778]">{member.bio}</p>
-                <p className="mt-4 text-xs font-medium text-[#8b95a5]">{member.handle}</p>
-              </button>
+                <div>
+                  <div className="flex items-center gap-3.5">
+                    <img
+                      src={member.avatar}
+                      alt={member.name}
+                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                    />
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#1a2332]">
+                        {member.name}
+                      </p>
+                      <p className="mt-1 text-xs font-medium leading-snug text-[#5c6778]">
+                        {member.headline}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex w-full items-center justify-center rounded-md bg-[#4e74aa] px-3 py-2 text-xs font-medium text-white">
+                    {member.cta}
+                  </div>
+
+                  <p className="mt-4 text-xs leading-relaxed text-[#3c4656]">{member.bio}</p>
+
+                  <div className="mt-4">
+                    <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#9aa3b2]">
+                      Location
+                    </p>
+                    <p className="mt-1 text-xs text-[#3c4656]">{member.location}</p>
+                  </div>
+                </div>
+
+                <div className="mt-5 border-t border-slate-100 pt-3">
+                  <span className="text-xs font-medium text-[#4e74aa]">Save my contact</span>
+                </div>
+              </div>
             ))}
           </div>
           <button
@@ -335,47 +363,6 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
           </button>
         </div>
       </section>
-
-      <footer className="border-t border-[#dde5ef] bg-[#eef3f8] py-14">
-        <div className="mx-auto flex max-w-5xl flex-col justify-between gap-10 px-4 sm:flex-row sm:px-6">
-          <div>
-            <p className="text-base font-bold text-[#161d2b]">eazzzyconnect</p>
-            <p className="mt-2 max-w-xs text-sm text-[#5c6778]">
-              One page for who you are. Share it with a tap or a code.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-12 text-sm">
-            <div>
-              <p className="font-semibold text-[#161d2b]">Product</p>
-              <ul className="mt-3 space-y-2 text-[#5c6778]">
-                <li><a href="#features" className="hover:text-[#161d2b]">Features</a></li>
-                <li><a href="#pricing" className="hover:text-[#161d2b]">Pricing</a></li>
-                <li>
-                  <button type="button" onClick={onOpenBuilder} className="hover:text-[#161d2b] cursor-pointer">
-                    Page Builder
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={onSimulateTap} className="hover:text-[#161d2b] cursor-pointer">
-                    Live Tap Preview
-                  </button>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <p className="font-semibold text-[#161d2b]">Company</p>
-              <ul className="mt-3 space-y-2 text-[#5c6778]">
-                <li><a href="#features" className="hover:text-[#161d2b]">NFC Cards</a></li>
-                <li><a href="#pricing" className="hover:text-[#161d2b]">Privacy Policy</a></li>
-                <li><a href="#pricing" className="hover:text-[#161d2b]">Legal</a></li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div className="mx-auto mt-10 max-w-5xl border-t border-[#dde5ef] px-4 pt-6 text-xs text-[#8b95a5] sm:px-6">
-          © 2026 eazzzyconnect
-        </div>
-      </footer>
     </div>
   );
 }

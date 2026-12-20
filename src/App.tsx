@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { LandingPage } from './components/LandingPage';
 import { ProfileBuilder } from './components/ProfileBuilder';
+import { OnboardingWizard } from './components/OnboardingWizard';
 import { PublicProfileView } from './components/PublicProfileView';
 import { AdminOrders } from './components/AdminOrders';
 import { AuthPage } from './components/AuthPage';
@@ -11,7 +12,7 @@ import { collection, doc, getDoc, getDocs, increment, query, setDoc, updateDoc, 
 import { DEFAULT_PROFILE } from './data/mockProfiles';
 import { CardOrder, OrderStatus, UserProfile } from './types';
 
-type View = 'landing' | 'builder' | 'tap' | 'auth' | 'admin' | 'eleken';
+type View = 'landing' | 'onboarding' | 'builder' | 'tap' | 'auth' | 'admin' | 'eleken';
 
 type AppUser = {
   id: string;
@@ -28,16 +29,20 @@ export function App() {
   const isAdminPath =
     typeof window !== 'undefined' && window.location.pathname === '/admin';
 
-  const [view, setView] = useState<View>(
-    initialHandle
-      ? 'tap'
-      : isAdminPath
-        ? 'admin'
-        : typeof window !== 'undefined' &&
-          new URLSearchParams(window.location.search).get('view') === 'eleken'
-        ? 'eleken'
-        : 'landing'
-  );
+  const [view, setView] = useState<View>(() => {
+    if (initialHandle) return 'tap';
+    if (isAdminPath) return 'admin';
+    if (typeof window !== 'undefined') {
+      if (new URLSearchParams(window.location.search).get('view') === 'eleken') {
+        return 'eleken';
+      }
+      const saved = sessionStorage.getItem('eazzzy_view') as View | null;
+      if (saved && ['landing', 'onboarding', 'builder', 'auth', 'admin'].includes(saved)) {
+        return saved;
+      }
+    }
+    return 'landing';
+  });
   const [profile, setProfile] = useState<UserProfile>(() => {
     try {
       const raw = localStorage.getItem('taplink_profile');
@@ -55,6 +60,12 @@ export function App() {
   const [loadingPublicProfile, setLoadingPublicProfile] = useState(Boolean(initialHandle));
 
   // Fetch public profile & increment tap count when ?u=<handle> is in the URL
+  useEffect(() => {
+    if (typeof window !== 'undefined' && view !== 'tap') {
+      sessionStorage.setItem('eazzzy_view', view);
+    }
+  }, [view]);
+
   useEffect(() => {
     if (!initialHandle) return;
     let cancelled = false;
@@ -102,6 +113,12 @@ export function App() {
 
   // Load orders from Firestore for Admin
   useEffect(() => {
+    if (typeof window !== 'undefined' && view !== 'tap') {
+      sessionStorage.setItem('eazzzy_view', view);
+    }
+  }, [view]);
+
+  useEffect(() => {
     if (!user || user.email.toLowerCase() !== 'a@gmail.com') return;
     getDocs(collection(db, 'orders'))
       .then((snap) => {
@@ -142,6 +159,12 @@ export function App() {
 
   // Listen to Firebase auth state on mount
   useEffect(() => {
+    if (typeof window !== 'undefined' && view !== 'tap') {
+      sessionStorage.setItem('eazzzy_view', view);
+    }
+  }, [view]);
+
+  useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         setUser({
@@ -170,7 +193,20 @@ export function App() {
 
   const handleAuth = (u: AppUser) => {
     setUser(u);
-    setView('builder');
+    setProfile((p) => ({
+      ...p,
+      displayName: u.displayName || '',
+      handle: (u.displayName || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24),
+      headline: '',
+      location: '',
+      bio: '',
+      spotlightLabel: 'Visit my website',
+      spotlightUrl: '',
+      avatarUrl: '',
+      coverUrl: '',
+      links: [],
+    }));
+    setView('onboarding');
   };
 
   const handleLogout = async () => {
@@ -248,24 +284,17 @@ export function App() {
           <nav className="flex items-center gap-4 sm:gap-6">
             <button
               type="button"
-              onClick={openBuilder}
-              className="text-sm font-semibold text-[#1a2332] cursor-pointer"
-            >
-              {user ? 'Your page' : 'Get your free page'}
-            </button>
-            <button
-              type="button"
               onClick={() => goSection('features')}
-              className="hidden text-sm text-[#5c6778] hover:text-[#1a2332] sm:inline cursor-pointer"
+              className="hidden text-sm font-medium text-[#5c6778] hover:text-[#1a2332] sm:inline cursor-pointer"
             >
               Features
             </button>
             <button
               type="button"
-              onClick={() => goSection('pricing')}
-              className="hidden text-sm text-[#5c6778] hover:text-[#1a2332] sm:inline cursor-pointer"
+              onClick={openBuilder}
+              className="rounded-full bg-[#0f172a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1e293b] cursor-pointer"
             >
-              Pricing
+              {user ? 'Your page' : 'Get your free page'}
             </button>
             {user ? (
               <button
@@ -299,6 +328,21 @@ export function App() {
           />
         )}
         {view === 'eleken' && <ElekenLanding />}
+        {view === 'onboarding' && (
+          <OnboardingWizard
+            profile={profile}
+            onChange={setProfile}
+            onComplete={() => {
+              handleSaveProfile();
+              setView('builder');
+            }}
+            onOrderCard={() => {
+              handleSaveProfile();
+              setView('builder');
+            }}
+          />
+        )}
+
         {view === 'builder' &&
           (user ? (
             <ProfileBuilder
@@ -315,7 +359,7 @@ export function App() {
               onBack={() => setView('landing')}
               onAuth={(u) => {
                 setUser(u);
-                setView('builder');
+                setView('onboarding');
               }}
               initialMode={authMode}
             />
@@ -360,7 +404,7 @@ export function App() {
 
       {/* Footer */}
       {!isStandaloneTap && !isAdminShell && view !== 'auth' && (
-      <footer className="border-t border-[#e6ebf2] bg-white py-10 text-sm text-[#5c6778]">
+      <footer className="border-t border-[#e6ebf2] bg-gray-100 py-10 text-sm text-[#5c6778]">
         <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 sm:flex-row sm:justify-between sm:px-6">
           <div>
             <p className="font-semibold text-[#1a2332]">eazzzyconnect</p>
@@ -371,14 +415,17 @@ export function App() {
               <p className="text-xs font-semibold uppercase tracking-wider text-[#1a2332]">Product</p>
               <div className="mt-3 flex flex-col items-start gap-2">
                 <button type="button" onClick={() => goSection('features')} className="hover:text-[#1a2332] cursor-pointer">Features</button>
-                <button type="button" onClick={() => goSection('pricing')} className="hover:text-[#1a2332] cursor-pointer">Pricing</button>
                 <button type="button" onClick={openBuilder} className="hover:text-[#1a2332] cursor-pointer">Your page</button>
               </div>
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#1a2332]">Account</p>
               <div className="mt-3 flex flex-col items-start gap-2">
-                <button type="button" onClick={openLogin} className="hover:text-[#1a2332] cursor-pointer">Log In</button>
+                {user ? (
+                  <button type="button" onClick={handleLogout} className="hover:text-[#1a2332] cursor-pointer">Sign Out</button>
+                ) : (
+                  <button type="button" onClick={openLogin} className="hover:text-[#1a2332] cursor-pointer">Log In</button>
+                )}
                 <button type="button" onClick={() => setView('admin')} className="hover:text-[#1a2332] cursor-pointer">
                   Orders{orders.length > 0 ? ` (${orders.length})` : ''}
                 </button>
