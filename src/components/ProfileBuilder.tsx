@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 import QRCode from 'qrcode';
-import { ArrowDown, ArrowUp, Check, Copy, CreditCard, Download, Eye, Link2, Pencil, Plus, QrCode, Save, Trash2, Upload, Wifi } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Copy, CreditCard, Download, Eye, Link2, Pencil, Plus, QrCode, Save, Trash2, Upload } from 'lucide-react';
 import { NFC_PRODUCTS, THEME_STYLES } from '../data/mockProfiles';
 import { CardOrder, SocialLink, SocialPlatform, ThemeId, UserProfile } from '../types';
 import { PhonePreview } from './PhonePreview';
@@ -28,13 +30,58 @@ export function ProfileBuilder({
   onRequireAuth,
   user,
 }: ProfileBuilderProps) {
+  void onSimulateTap;
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
-  const [activeSection, setActiveSection] = useState<'profile' | 'links' | 'share' | 'order'>('profile');
+  const [suggestedHandles, setSuggestedHandles] = useState<string[]>([]);
+
+  useEffect(() => {
+    const raw = (profile.displayName || '').trim().toLowerCase();
+    if (!raw || raw.length < 2) {
+      setSuggestedHandles([]);
+      return;
+    }
+
+    const parts = raw.replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean);
+    if (parts.length === 0) {
+      setSuggestedHandles([]);
+      return;
+    }
+
+    const joined = parts.join('');
+    const dashed = parts.join('-');
+    const underscored = parts.join('_');
+    const candidates = Array.from(
+      new Set([joined, dashed, underscored, `${joined}1`, `${joined}24`])
+    ).filter((c) => c.length >= 2 && c !== profile.handle);
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const checks = await Promise.all(
+          candidates.map(async (handle) => {
+            const snap = await getDoc(doc(db, 'profiles', handle));
+            return snap.exists() ? null : handle;
+          })
+        );
+        if (!cancelled) {
+          setSuggestedHandles(checks.filter((h): h is string => Boolean(h)).slice(0, 3));
+        }
+      } catch {
+        if (!cancelled) setSuggestedHandles([]);
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [profile.displayName, profile.handle]);
+  const [activeSection, setActiveSection] = useState<'profile' | 'links' | 'theme' | 'share' | 'order'>('profile');
   const [selectedCardId, setSelectedCardId] = useState(NFC_PRODUCTS[0].id);
   const [shippingName, setShippingName] = useState(user?.displayName || profile.displayName);
   const [phone, setPhone] = useState('');
@@ -150,27 +197,6 @@ export function ProfileBuilder({
             )}
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onSimulateTap}
-            className="inline-flex items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-4 py-2.5 text-xs font-medium text-black transition hover:border-black cursor-pointer"
-          >
-            <Wifi className="h-4 w-4 rotate-90 text-[#00C978]" aria-hidden="true" />
-            Test NFC Tap
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-[#00E58B] px-4 py-2.5 text-xs font-semibold text-black transition hover:bg-[#00C978] cursor-pointer disabled:opacity-60"
-          >
-            {saved ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-            {saving ? 'Saving…' : saved ? 'Saved!' : 'Save Profile'}
-          </button>
-        </div>
       </div>
 
       {/* Mobile Edit / Preview Switcher */}
@@ -209,10 +235,11 @@ export function ProfileBuilder({
           }`}
         >
           {/* Section Tabs */}
-          <div className="flex flex-wrap gap-1.5 rounded-xl border border-neutral-200 bg-white p-1.5">
+          <div className="flex flex-nowrap overflow-x-auto gap-1.5 rounded-xl border border-neutral-200 bg-white p-1.5">
             {[
-              { id: 'profile', label: 'Profile & Theme' },
+              { id: 'profile', label: 'Profile' },
               { id: 'links', label: `Social Links (${profile.links.length})` },
+              { id: 'theme', label: 'Theme' },
               { id: 'share', label: 'NFC & QR' },
               { id: 'order', label: 'Order Card' },
             ].map((tab) => (
@@ -220,9 +247,9 @@ export function ProfileBuilder({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveSection(tab.id as typeof activeSection)}
-                className={`flex-1 min-w-[100px] rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap sm:flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer ${
                   activeSection === tab.id
-                    ? 'bg-black text-white'
+                    ? 'bg-blue-400 text-white shadow-sm'
                     : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
                 }`}
               >
@@ -236,7 +263,7 @@ export function ProfileBuilder({
           <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#000000]">
-                <Link2 className="h-3.5 w-3.5 text-[#00E58B]" />
+                <Link2 className="h-3.5 w-3.5 text-[#60A5FA]" />
                 Your NFC Card Link (paste into NFC Tools)
               </div>
               <span className="rounded-full bg-[#FAFAFA] border border-[#E5E5E5] px-2.5 py-0.5 font-mono-tech text-[11px] text-[#000000]">
@@ -279,7 +306,7 @@ export function ProfileBuilder({
                   />
                   <div>
                     <p className="flex items-center gap-1.5 text-xs font-semibold text-[#000000]">
-                      <QrCode className="h-3.5 w-3.5 text-[#00E58B]" />
+                      <QrCode className="h-3.5 w-3.5 text-[#60A5FA]" />
                       QR Code Backup
                     </p>
                     <p className="text-[11px] text-[#525252]">
@@ -297,6 +324,37 @@ export function ProfileBuilder({
                 </a>
               </div>
             )}
+
+            {/* Email Signature Generator */}
+            <div className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-[#000000]">Email Signature</p>
+                  <p className="text-[11px] text-[#525252]">
+                    Copy and paste into Gmail or Outlook.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sig = `${profile.displayName || 'Your Name'}${
+                      profile.headline ? ` · ${profile.headline}` : ''
+                    }\n${nfcUrl}`;
+                    navigator.clipboard?.writeText(sig);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#D4D4D4] bg-white px-3 py-1.5 text-xs font-medium text-[#000000] hover:bg-[#F5F5F5] cursor-pointer"
+                >
+                  Copy Signature
+                </button>
+              </div>
+              <div className="rounded-lg border border-[#E5E5E5] bg-white p-3 font-mono-tech text-[11px] text-[#525252] leading-relaxed">
+                <p className="font-semibold text-[#000000]">
+                  {profile.displayName || 'Your Name'}
+                  {profile.headline ? ` · ${profile.headline}` : ''}
+                </p>
+                <p className="text-[#60A5FA] truncate">{nfcUrl}</p>
+              </div>
+            </div>
 
             <div className="flex justify-end pt-2">
               <button
@@ -365,6 +423,57 @@ export function ProfileBuilder({
               </div>
             </div>
 
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#525252]">
+                Page photo
+              </label>
+              <div className="flex items-center gap-4">
+                <div className="h-16 w-28 overflow-hidden rounded-lg bg-[#3d6fbf]">
+                  {(profile.coverUrl || profile.avatarUrl) && (
+                    <img
+                      src={profile.coverUrl || profile.avatarUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                </div>
+                <label className="inline-flex items-center gap-2 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2 text-xs font-semibold text-[#000000] transition hover:bg-[#F5F5F5] cursor-pointer">
+                  <Upload className="h-3.5 w-3.5" />
+                  Upload cover
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result !== 'string') return;
+                        const img = new Image();
+                        img.onload = () => {
+                          const max = 1400;
+                          const scale = Math.min(1, max / img.width);
+                          const canvas = document.createElement('canvas');
+                          canvas.width = Math.round(img.width * scale);
+                          canvas.height = Math.round(img.height * scale);
+                          const ctx = canvas.getContext('2d');
+                          if (!ctx) return;
+                          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                          updateField('coverUrl', canvas.toDataURL('image/jpeg', 0.82));
+                        };
+                        img.src = reader.result;
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              </div>
+              <p className="mt-1 text-[11px] text-[#525252]">
+                This is the large photo on the left of your page.
+              </p>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0">
                 <label className="mb-1.5 block text-xs font-medium text-[#525252]">
@@ -390,7 +499,35 @@ export function ProfileBuilder({
                   }
                   className="w-full min-w-0 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#000000] outline-none focus:border-[#000000]"
                 />
+                {suggestedHandles.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-[#525252]">Available:</span>
+                    {suggestedHandles.map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() => updateField('handle', h)}
+                        className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono-tech text-[11px] font-medium text-blue-600 transition hover:bg-blue-100 cursor-pointer"
+                      >
+                        {h}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#525252]">
+                Email Address
+              </label>
+              <input
+                type="email"
+                value={profile.email || ''}
+                onChange={(e) => updateField('email', e.target.value)}
+                placeholder="kwame@example.com"
+                className="w-full min-w-0 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#000000] outline-none focus:border-[#000000]"
+              />
             </div>
 
             <div>
@@ -403,6 +540,63 @@ export function ProfileBuilder({
                 className="w-full min-w-0 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#000000] outline-none focus:border-[#000000]"
               />
             </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#525252]">
+                One-Line Headline
+              </label>
+              <input
+                type="text"
+                value={profile.headline || ''}
+                onChange={(e) => updateField('headline', e.target.value)}
+                placeholder="Product Designer · Accra"
+                className="w-full min-w-0 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#000000] outline-none focus:border-[#000000]"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#525252]">
+                  Spotlight CTA Label
+                </label>
+                <input
+                  type="text"
+                  value={profile.spotlightLabel || ''}
+                  onChange={(e) => updateField('spotlightLabel', e.target.value)}
+                  placeholder="Book a Call / WhatsApp Me"
+                  className="w-full min-w-0 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#000000] outline-none focus:border-[#000000]"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#525252]">
+                  Spotlight CTA URL
+                </label>
+                <input
+                  type="url"
+                  value={profile.spotlightUrl || ''}
+                  onChange={(e) => updateField('spotlightUrl', e.target.value)}
+                  placeholder="https://wa.me/233240000000"
+                  className="w-full min-w-0 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#000000] outline-none focus:border-[#000000]"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 py-2.5 cursor-pointer">
+              <div>
+                <p className="text-xs font-medium text-[#000000]">
+                  Allow visitors to leave their contact
+                </p>
+                <p className="text-[11px] text-[#525252]">
+                  Shows a quick &ldquo;Leave Your Contact&rdquo; button on your public page.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={Boolean(profile.allowContactBack)}
+                onChange={(e) => updateField('allowContactBack', e.target.checked)}
+                className="h-4 w-4 accent-[#000000]"
+              />
+            </label>
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
@@ -419,7 +613,7 @@ export function ProfileBuilder({
                     const next = [...current, ''];
                     onChange({ ...profile, phones: next, phone: next[0] || '' });
                   }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#000000] hover:text-[#00E58B] cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#000000] hover:text-[#60A5FA] cursor-pointer"
                 >
                   <Plus className="h-3 w-3" /> Add Phone
                 </button>
@@ -470,7 +664,21 @@ export function ProfileBuilder({
             </div>
           </div>
 
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setActiveSection('links')}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+            >
+              Next: Social Links →
+            </button>
+          </div>
+
+          </>
+          )}
+
           {/* Page Theme Picker */}
+          {activeSection === 'theme' && (
           <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4 sm:p-6">
             <h2 className="font-display text-base font-bold text-[#000000] mb-4">Page Theme</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -496,19 +704,17 @@ export function ProfileBuilder({
                 );
               })}
             </div>
-          </div>
 
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setActiveSection('links')}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
-            >
-              Next: Social Links →
-            </button>
+            <div className="flex justify-end pt-4">
+              <button
+                type="button"
+                onClick={() => setActiveSection('share')}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+              >
+                Next: NFC &amp; QR →
+              </button>
+            </div>
           </div>
-
-          </>
           )}
 
           {/* Social Links */}
@@ -619,10 +825,10 @@ export function ProfileBuilder({
             <div className="flex justify-end pt-2">
               <button
                 type="button"
-                onClick={() => setActiveSection('share')}
+                onClick={() => setActiveSection('theme')}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
               >
-                Next: NFC &amp; QR →
+                Next: Theme →
               </button>
             </div>
           </div>
@@ -636,22 +842,22 @@ export function ProfileBuilder({
             className="rounded-2xl border border-[#E5E5E5] bg-white p-4 sm:p-6 space-y-4"
           >
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#00E58B]/10 text-[#00E58B]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#60A5FA]/10 text-[#60A5FA]">
                 <CreditCard className="h-4 w-4" />
               </div>
               <div>
                 <h2 className="font-display text-base font-bold text-[#000000]">
-                  Order or Enquire About an NFC Card
+                  Order NFC Card or Tag (Pay on Delivery)
                 </h2>
                 <p className="text-xs text-[#525252]">
-                  Send an enquiry to our team—we&apos;ll reach out to confirm pricing, payment, and delivery in Ghana.
+                  Get your logo printed on a card or tag. No payment needed now—our team will reach out and you pay after delivery.
                 </p>
               </div>
             </div>
 
             {orderSubmitted && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-                Enquiry sent! Our team will contact you shortly to arrange payment and delivery.
+                Order enquiry sent! We&apos;ll reach out to confirm your card/tag and logo—you pay on delivery.
               </div>
             )}
 
@@ -739,7 +945,7 @@ export function ProfileBuilder({
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#E04400] disabled:opacity-60 cursor-pointer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#60A5FA] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
             >
               {saving ? (
                 'Saving…'

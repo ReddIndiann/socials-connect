@@ -142,27 +142,20 @@ export function AuthPage({
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-130px)] max-w-md flex-col justify-center px-4 py-10 sm:px-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="mb-6 inline-flex w-fit items-center gap-1.5 text-xs font-medium text-[#4A5D7A] hover:text-[#021849] transition cursor-pointer"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to overview
-      </button>
-
-      <div className="rounded-3xl border border-[#D6E0EE] bg-white p-6 sm:p-8 shadow-sm">
-        {/* Header */}
-        <div className="mb-6">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#021849]">
-            {mode === 'login' ? 'Welcome back' : 'Create your account'}
+    <div className="flex min-h-[calc(100dvh-56px)] items-center justify-center bg-[#3d7ec4] px-4 py-12">
+      <div className="w-full max-w-[340px] rounded-md bg-white px-7 py-8 shadow-lg">
+        <div className="mb-5 text-center">
+          <button
+            type="button"
+            onClick={onBack}
+            className="mb-3 inline-flex items-center gap-1 text-xs text-[#5c6778] hover:text-[#1a2332] cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Home
+          </button>
+          <h1 className="text-xl font-medium text-[#3d6fbf]">
+            {mode === 'login' ? 'Log In' : 'Get started'}
           </h1>
-          <p className="mt-1 text-sm text-[#4A5D7A]">
-            {mode === 'login'
-              ? 'Sign in to manage your eazzzyconnect profile and NFC cards.'
-              : 'Get started with your NFC-powered social hub.'}
-          </p>
         </div>
 
         {/* Error */}
@@ -193,7 +186,7 @@ export function AuthPage({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Kwame Mensah"
-                  className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] py-2.5 pl-10 pr-3.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                  className="w-full rounded border border-[#d5dbe3] bg-white py-2.5 pl-10 pr-3.5 text-sm text-[#1a2332] outline-none focus:border-[#3d7ec4]"
                 />
               </div>
             </div>
@@ -211,7 +204,7 @@ export function AuthPage({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] py-2.5 pl-10 pr-3.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                className="w-full rounded border border-[#d5dbe3] bg-white py-2.5 pl-10 pr-3.5 text-sm text-[#1a2332] outline-none focus:border-[#3d7ec4]"
               />
             </div>
           </div>
@@ -225,7 +218,7 @@ export function AuthPage({
                 <button
                   type="button"
                   onClick={handleForgotPassword}
-                  className="text-[11px] font-medium text-[#4A5D7A] hover:text-[#00E58B] cursor-pointer"
+                  className="text-[11px] font-medium text-[#4A5D7A] hover:text-[#60A5FA] cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -239,7 +232,7 @@ export function AuthPage({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] py-2.5 pl-10 pr-10 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                className="w-full rounded border border-[#d5dbe3] bg-white py-2.5 pl-10 pr-10 text-sm text-[#1a2332] outline-none focus:border-[#3d7ec4]"
               />
               <button
                 type="button"
@@ -265,7 +258,7 @@ export function AuthPage({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] py-2.5 pl-10 pr-3.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                  className="w-full rounded border border-[#d5dbe3] bg-white py-2.5 pl-10 pr-3.5 text-sm text-[#1a2332] outline-none focus:border-[#3d7ec4]"
                 />
               </div>
             </div>
@@ -274,7 +267,7 @@ export function AuthPage({
           <button
             type="submit"
             disabled={loading || googleLoading}
-            className="w-full rounded-xl bg-[#021849] py-3 text-sm font-medium text-[#F4F7FB] transition hover:bg-[#072466] disabled:opacity-60 cursor-pointer"
+            className="w-full rounded bg-[#3d6cb0] py-2.5 text-sm font-medium text-white transition hover:bg-[#345f9a] disabled:opacity-60 cursor-pointer"
           >
             {loading
               ? mode === 'login'
@@ -300,7 +293,7 @@ export function AuthPage({
           type="button"
           onClick={handleGoogleAuth}
           disabled={googleLoading || loading}
-          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#CBD7E8] bg-white px-4 py-2.5 text-sm font-medium text-[#021849] transition hover:bg-[#F4F7FB] disabled:opacity-60 cursor-pointer"
+          className="flex w-full items-center justify-center gap-2.5 rounded border border-[#d5dbe3] bg-white px-4 py-2.5 text-sm font-medium text-[#1a2332] transition hover:bg-[#f7f9fb] disabled:opacity-60 cursor-pointer"
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -335,7 +328,7 @@ export function AuthPage({
               <button
                 type="button"
                 onClick={() => switchMode('signup')}
-                className="font-semibold text-[#021849] underline underline-offset-4 hover:text-[#00E58B] cursor-pointer"
+                className="font-semibold text-[#021849] underline underline-offset-4 hover:text-[#60A5FA] cursor-pointer"
               >
                 Sign up
               </button>
@@ -346,7 +339,7 @@ export function AuthPage({
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="font-semibold text-[#021849] underline underline-offset-4 hover:text-[#00E58B] cursor-pointer"
+                className="font-semibold text-[#021849] underline underline-offset-4 hover:text-[#60A5FA] cursor-pointer"
               >
                 Sign in
               </button>

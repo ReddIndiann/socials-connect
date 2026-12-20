@@ -76,9 +76,9 @@ export function AdminOrders({
   const [customColors, setCustomColors] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('eazzzy_custom_colors');
-      return saved ? JSON.parse(saved) : ['#021849', '#00E58B', '#000000', '#FAFAFA', '#6366F1', '#EC4899', '#F59E0B', '#0EA5E9'];
+      return saved ? JSON.parse(saved) : ['#021849', '#60A5FA', '#000000', '#FAFAFA', '#6366F1', '#EC4899', '#F59E0B', '#0EA5E9'];
     } catch {
-      return ['#021849', '#00E58B', '#000000', '#FAFAFA', '#6366F1', '#EC4899', '#F59E0B', '#0EA5E9'];
+      return ['#021849', '#60A5FA', '#000000', '#FAFAFA', '#6366F1', '#EC4899', '#F59E0B', '#0EA5E9'];
     }
   });
 
@@ -179,7 +179,7 @@ export function AdminOrders({
                 Card Orders
               </span>
               {pendingCount > 0 && (
-                <span className="rounded-full bg-[#00E58B] px-2 py-0.5 text-[10px] text-white">
+                <span className="rounded-full bg-[#60A5FA] px-2 py-0.5 text-[10px] text-white">
                   {pendingCount}
                 </span>
               )}
@@ -359,7 +359,7 @@ export function AdminOrders({
                   setConfigSaved(true);
                   setTimeout(() => setConfigSaved(false), 2000);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#00E58B] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#E04400] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#60A5FA] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#3B82F6] cursor-pointer"
               >
                 {configSaved ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
                 {configSaved ? 'Config Saved' : 'Save Config'}
@@ -695,7 +695,7 @@ export function AdminOrders({
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-6 py-3 text-sm font-semibold text-white hover:bg-[#E04400] disabled:opacity-60 cursor-pointer"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#60A5FA] px-6 py-3 text-sm font-semibold text-white hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
               >
                 <Save className="h-4 w-4" />
                 {savingProfile ? 'Saving…' : 'Save User to Firestore'}
@@ -779,7 +779,7 @@ export function AdminOrders({
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-[#D6E0EE] bg-[#F4F7FB] p-3">
                       <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <Wifi className="h-4 w-4 shrink-0 rotate-90 text-[#00E58B]" />
+                        <Wifi className="h-4 w-4 shrink-0 rotate-90 text-[#60A5FA]" />
                         <span className="truncate font-mono-tech text-xs text-[#021849]">
                           {order.profileUrl}
                         </span>

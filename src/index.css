@@ -5,7 +5,7 @@
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     font-weight: 400;
     letter-spacing: -0.01em;
-    background-color: #FAFAFA;
+    background-color: #eef3f8;
     color: #09090B;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -63,7 +63,7 @@
 
   /* Premium typography utilities */
   .text-gradient {
-    background: linear-gradient(135deg, #0A0A0A 0%, #00E58B 60%, #00E58B 100%);
+    background: linear-gradient(135deg, #0A0A0A 0%, #60A5FA 60%, #60A5FA 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -100,7 +100,7 @@
     bottom: -2px;
     width: 100%;
     height: 2px;
-    background: #00E58B;
+    background: #60A5FA;
     transform: scaleX(0);
     transform-origin: left;
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);

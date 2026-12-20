@@ -38,12 +38,18 @@ export interface User {
 export interface UserProfile {
   handle: string;
   displayName: string;
+  headline?: string;
   bio: string;
   avatarUrl: string;
+  coverUrl?: string;
   location?: string;
+  email?: string;
   phone?: string;
   phones?: string[];
   badge?: string;
+  spotlightLabel?: string;
+  spotlightUrl?: string;
+  allowContactBack?: boolean;
   theme: ThemeId;
   links: SocialLink[];
   nfcTaps: number;

@@ -229,7 +229,7 @@ export function AuthModal({
             <button
               type="button"
               onClick={() => setMode('signup')}
-              className="font-semibold text-[#021849] hover:text-[#00E58B] cursor-pointer focus-visible:outline-none focus-visible:underline"
+              className="font-semibold text-[#021849] hover:text-[#60A5FA] cursor-pointer focus-visible:outline-none focus-visible:underline"
             >
               Sign up
             </button>
@@ -239,7 +239,7 @@ export function AuthModal({
             <button
               type="button"
               onClick={() => setMode('login')}
-              className="font-semibold text-[#021849] hover:text-[#00E58B] cursor-pointer focus-visible:outline-none focus-visible:underline"
+              className="font-semibold text-[#021849] hover:text-[#60A5FA] cursor-pointer focus-visible:outline-none focus-visible:underline"
             >
               Sign in
             </button>

@@ -63,36 +63,44 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
             {/* Profile Content */}
             <div className="flex-1 px-4 sm:px-5 pb-4 flex flex-col justify-between">
               <div>
-                {/* Avatar + Name */}
-                <div className="flex flex-col items-center text-center mt-1">
-                  <div className="relative">
-                    <img
-                      src={
-                        profile.avatarUrl ||
-                        '/kwame-avatar.jpg'
-                      }
-                      alt={profile.displayName}
-                      className={`${
-                        compact ? 'h-16 w-16' : 'h-20 w-20'
-                      } rounded-full object-cover ring-2 ring-white/25 shadow-md`}
-                    />
-                    <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[#00E58B] text-white ring-2 ring-black/20">
-                      <Check className="h-3 w-3 stroke-[3]" />
-                    </span>
+                {/* Avatar + Name (about.me editorial style) */}
+                <div className="flex flex-col items-start text-left mt-2">
+                  <div className="flex items-center gap-3.5">
+                    <div className="relative shrink-0">
+                      <img
+                        src={
+                          profile.avatarUrl ||
+                          '/kwame-avatar.jpg'
+                        }
+                        alt={profile.displayName}
+                        className={`${
+                          compact ? 'h-14 w-14' : 'h-16 w-16'
+                        } rounded-2xl object-cover ring-2 ring-white/25 shadow-md`}
+                      />
+                      <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-blue-400 text-white ring-2 ring-black/20">
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      </span>
+                    </div>
+
+                    <div className="min-w-0">
+                      <h3 className={`font-display text-lg font-bold tracking-tight truncate ${theme.text}`}>
+                        {profile.displayName || 'Your Name'}
+                      </h3>
+                      {profile.headline && (
+                        <p className={`mt-0.5 text-[11px] font-medium truncate ${theme.accent}`}>
+                          {profile.headline}
+                        </p>
+                      )}
+                      {profile.location && (
+                        <p className={`mt-0.5 flex items-center gap-1 text-[11px] ${theme.muted}`}>
+                          <MapPin className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{profile.location}</span>
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <h3 className={`mt-3 font-display text-lg font-bold tracking-tight ${theme.text}`}>
-                    {profile.displayName || 'Your Name'}
-                  </h3>
-
-                  {profile.location && (
-                    <p className={`mt-0.5 flex items-center gap-1 text-[11px] ${theme.muted}`}>
-                      <MapPin className="h-3 w-3" />
-                      {profile.location}
-                    </p>
-                  )}
-
-                  <p className={`mt-2 text-xs leading-relaxed ${theme.muted} max-w-[240px]`}>
+                  <p className={`mt-3.5 text-xs leading-relaxed ${theme.muted}`}>
                     {profile.bio || 'Add a short bio so people know what you do.'}
                   </p>
                 </div>
@@ -100,11 +108,23 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                 {/* Primary Action: Save Contact */}
                 <button
                   type="button"
-                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#00CC7A] active:scale-[0.98] cursor-pointer"
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-400 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-150 hover:bg-blue-500 active:scale-[0.98] cursor-pointer"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Save Contact
                 </button>
+
+                {profile.spotlightLabel && profile.spotlightUrl && (
+                  <a
+                    href={profile.spotlightUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${theme.button}`}
+                  >
+                    <span>{profile.spotlightLabel}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                )}
 
                 {/* Social Links */}
                 <div className={`${compact ? 'mt-2.5 space-y-1.5' : 'mt-3.5 space-y-2'}`}>

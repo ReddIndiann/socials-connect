@@ -89,6 +89,7 @@ export function App() {
     localStorage.setItem('taplink_profile', JSON.stringify(toSave));
   };
   const [user, setUser] = useState<AppUser | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [authReady, setAuthReady] = useState(false);
   const [orders, setOrders] = useState<CardOrder[]>(() => {
     try {
@@ -179,7 +180,24 @@ export function App() {
   };
 
   const openBuilder = () => {
+    if (!user) {
+      setAuthMode('signup');
+      setView('auth');
+      return;
+    }
     setView('builder');
+  };
+
+  const openLogin = () => {
+    setAuthMode('login');
+    setView('auth');
+  };
+
+  const goSection = (id: string) => {
+    setView('landing');
+    window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
   };
 
   const isStandaloneTap = Boolean(initialHandle) && view === 'tap';
@@ -214,78 +232,59 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] text-[#021849] flex flex-col">
+    <div className="min-h-screen bg-[#eef3f8] text-[#1a2332] flex flex-col">
       {/* Top Navbar */}
       {!isStandaloneTap && !isAdminShell && (
-      <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-white/50 bg-[#eef3f8]/55 backdrop-blur-xl backdrop-saturate-150 shadow-[0_4px_24px_rgba(22,29,43,0.06)]">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <button
             type="button"
             onClick={() => setView('landing')}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
+            className="text-[15px] font-semibold tracking-tight text-[#1a2332] cursor-pointer"
           >
-            <img
-              src="/logo-icon.jpg"
-              alt="eazzzyconnect"
-              className="h-8 w-8 rounded-lg object-cover"
-            />
-            <span className="font-display text-lg font-bold tracking-tight text-black">
-              eazzzyconnect
-            </span>
+            eazzzyconnect
           </button>
 
-          <nav className="hidden items-center gap-7 sm:flex">
-            <button
-              type="button"
-              onClick={() => setView('landing')}
-              className={`text-sm font-medium transition cursor-pointer ${
-                view === 'landing'
-                  ? 'text-black'
-                  : 'text-neutral-500 hover:text-black'
-              }`}
-            >
-              Overview
-            </button>
-
+          <nav className="flex items-center gap-4 sm:gap-6">
             <button
               type="button"
               onClick={openBuilder}
-              className={`text-sm font-medium transition cursor-pointer ${
-                view === 'builder'
-                  ? 'text-black'
-                  : 'text-neutral-500 hover:text-black'
-              }`}
+              className="text-sm font-semibold text-[#1a2332] cursor-pointer"
             >
-              Builder
+              {user ? 'Your page' : 'Get your free page'}
             </button>
-
             <button
               type="button"
-              onClick={() => setView('tap')}
-              className="text-sm font-medium text-neutral-500 hover:text-black transition cursor-pointer"
+              onClick={() => goSection('features')}
+              className="hidden text-sm text-[#5c6778] hover:text-[#1a2332] sm:inline cursor-pointer"
             >
-              Preview Tap
+              Features
             </button>
-          </nav>
-
-          <div className="flex items-center gap-3">
-            {user && (
+            <button
+              type="button"
+              onClick={() => goSection('pricing')}
+              className="hidden text-sm text-[#5c6778] hover:text-[#1a2332] sm:inline cursor-pointer"
+            >
+              Pricing
+            </button>
+            {user ? (
               <button
                 type="button"
                 onClick={handleLogout}
-                className="text-xs font-medium text-neutral-500 hover:text-black transition cursor-pointer"
+                className="text-sm text-[#5c6778] hover:text-[#1a2332] cursor-pointer"
               >
                 Sign out
               </button>
+            ) : (
+              <button
+                type="button"
+                onClick={openLogin}
+                className="text-sm text-[#5c6778] hover:text-[#1a2332] cursor-pointer"
+              >
+                Log In
+              </button>
             )}
-            <button
-              type="button"
-              onClick={openBuilder}
-              className="rounded-md bg-black px-4 py-2 text-xs font-semibold text-white transition hover:bg-neutral-800 cursor-pointer"
-            >
-              Get started
-            </button>
-          </div>
+          </nav>
         </div>
       </header>
       )}
@@ -300,17 +299,27 @@ export function App() {
           />
         )}
         {view === 'eleken' && <ElekenLanding />}
-        {view === 'builder' && (
-          <ProfileBuilder
-            profile={profile}
-            onChange={setProfile}
-            onSave={() => handleSaveProfile(profile)}
-            onSimulateTap={() => setView('tap')}
-            onRequestCard={handleRequestCard}
-            onRequireAuth={() => setView('auth')}
-            user={user}
-          />
-        )}
+        {view === 'builder' &&
+          (user ? (
+            <ProfileBuilder
+              profile={profile}
+              onChange={setProfile}
+              onSave={() => handleSaveProfile(profile)}
+              onSimulateTap={() => setView('tap')}
+              onRequestCard={handleRequestCard}
+              onRequireAuth={() => setView('auth')}
+              user={user}
+            />
+          ) : (
+            <AuthPage
+              onBack={() => setView('landing')}
+              onAuth={(u) => {
+                setUser(u);
+                setView('builder');
+              }}
+              initialMode={authMode}
+            />
+          ))}
         {view === 'admin' &&
           (user?.email?.toLowerCase() === 'a@gmail.com' ? (
             <AdminOrders
@@ -344,23 +353,38 @@ export function App() {
           <AuthPage
             onBack={() => setView('landing')}
             onAuth={handleAuth}
-            initialMode="login"
+            initialMode={authMode}
           />
         )}
       </main>
 
       {/* Footer */}
-      {!isStandaloneTap && !isAdminShell && (
-      <footer className="border-t border-[#D6E0EE] py-6 text-xs text-[#4A5D7A]">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
-          <span className="font-mono-tech">EAZZZYCONNECT · KEEP IT EAZZZY.</span>
-          <button
-            type="button"
-            onClick={() => setView('admin')}
-            className="text-xs text-[#4A5D7A] hover:text-[#021849] transition cursor-pointer"
-          >
-            Admin Orders{orders.length > 0 ? ` (${orders.length})` : ''}
-          </button>
+      {!isStandaloneTap && !isAdminShell && view !== 'auth' && (
+      <footer className="border-t border-[#e6ebf2] bg-white py-10 text-sm text-[#5c6778]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 sm:flex-row sm:justify-between sm:px-6">
+          <div>
+            <p className="font-semibold text-[#1a2332]">eazzzyconnect</p>
+            <p className="mt-1 text-xs">© {new Date().getFullYear()} eazzzyconnect</p>
+          </div>
+          <div className="flex gap-12">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#1a2332]">Product</p>
+              <div className="mt-3 flex flex-col items-start gap-2">
+                <button type="button" onClick={() => goSection('features')} className="hover:text-[#1a2332] cursor-pointer">Features</button>
+                <button type="button" onClick={() => goSection('pricing')} className="hover:text-[#1a2332] cursor-pointer">Pricing</button>
+                <button type="button" onClick={openBuilder} className="hover:text-[#1a2332] cursor-pointer">Your page</button>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#1a2332]">Account</p>
+              <div className="mt-3 flex flex-col items-start gap-2">
+                <button type="button" onClick={openLogin} className="hover:text-[#1a2332] cursor-pointer">Log In</button>
+                <button type="button" onClick={() => setView('admin')} className="hover:text-[#1a2332] cursor-pointer">
+                  Orders{orders.length > 0 ? ` (${orders.length})` : ''}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </footer>
       )}
