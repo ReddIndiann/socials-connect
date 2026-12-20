@@ -13,7 +13,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
   const theme = THEME_STYLES[profile.theme];
 
   return (
-    <div className={`relative mx-auto w-full ${compact ? 'max-w-[265px]' : 'max-w-[350px]'}`}>
+    <div className={`relative mx-auto w-full ${compact ? 'max-w-[260px] sm:max-w-[265px]' : 'max-w-[290px] sm:max-w-[310px]'}`}>
       {/* Hardware Side Buttons */}
       <div className="absolute -left-[3px] top-24 h-7 w-[3px] rounded-l-sm bg-zinc-700" />
       <div className="absolute -left-[3px] top-36 h-12 w-[3px] rounded-l-sm bg-zinc-700" />
@@ -26,8 +26,8 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
         <div className="relative rounded-[2.85rem] bg-[#0B0B0C] p-[9px]">
           {/* Screen */}
           <div
-            className={`relative overflow-hidden rounded-[2.3rem] ${theme.bg} flex flex-col justify-between ${
-              compact ? 'min-h-[410px]' : 'min-h-[560px]'
+            className={`relative overflow-hidden rounded-[2.3rem] ${theme.bg} transition-colors duration-300 flex flex-col justify-between ${
+              compact ? 'min-h-[410px]' : 'min-h-[520px] sm:min-h-[600px]'
             }`}
           >
             {/* iOS Status Bar + Dynamic Island */}
@@ -61,7 +61,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
             </div>
 
             {/* Profile Content */}
-            <div className="flex-1 px-5 pb-4 flex flex-col justify-between">
+            <div className="flex-1 px-4 sm:px-5 pb-4 flex flex-col justify-between">
               <div>
                 {/* Avatar + Name */}
                 <div className="flex flex-col items-center text-center mt-1">
@@ -100,7 +100,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                 {/* Primary Action: Save Contact */}
                 <button
                   type="button"
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#E04400] cursor-pointer"
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#00CC7A] active:scale-[0.98] cursor-pointer"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Save Contact
@@ -117,7 +117,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => onLinkClick?.(link.id)}
-                        className={`group flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${theme.button}`}
+                        className={`group flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-all duration-150 active:scale-[0.98] ${theme.button}`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className={`shrink-0 ${meta.color}`}>

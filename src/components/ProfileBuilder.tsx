@@ -297,6 +297,16 @@ export function ProfileBuilder({
                 </a>
               </div>
             )}
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setActiveSection('order')}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+              >
+                Next: Order Card →
+              </button>
+            </div>
           </div>
 
           )}
@@ -488,6 +498,16 @@ export function ProfileBuilder({
             </div>
           </div>
 
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setActiveSection('links')}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+            >
+              Next: Social Links →
+            </button>
+          </div>
+
           </>
           )}
 
@@ -595,40 +615,22 @@ export function ProfileBuilder({
                 </div>
               ))}
             </div>
-          </div>
 
-          )}
-
-          {/* Save Profile */}
-          {saveError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
-              {saveError}
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setActiveSection('share')}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+              >
+                Next: NFC &amp; QR →
+              </button>
             </div>
-          )}
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#E04400] disabled:opacity-60 cursor-pointer"
-            >
-              {saving ? (
-                'Saving…'
-              ) : saved ? (
-                <>
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                  Saved
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" aria-hidden="true" />
-                  Save Profile
-                </>
-              )}
-            </button>
           </div>
+
+          )}
 
           {/* Request Physical NFC Card */}
+          {activeSection === 'order' && (
           <form
             onSubmit={handleOrderSubmit}
             className="rounded-2xl border border-[#E5E5E5] bg-white p-4 sm:p-6 space-y-4"
@@ -668,7 +670,6 @@ export function ProfileBuilder({
                     }`}
                   >
                     <p className="text-xs font-bold text-[#000000]">{p.name}</p>
-                    <p className="mt-0.5 font-mono-tech text-[11px] text-[#525252]">{p.price}</p>
                   </button>
                 );
               })}
@@ -723,6 +724,40 @@ export function ProfileBuilder({
               Send Order Enquiry
             </button>
           </form>
+          )}
+
+          {/* Save Profile */}
+          {activeSection === 'order' && (
+          <>
+          {saveError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+              {saveError}
+            </div>
+          )}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#E04400] disabled:opacity-60 cursor-pointer"
+            >
+              {saving ? (
+                'Saving…'
+              ) : saved ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  Save Profile
+                </>
+              )}
+            </button>
+          </div>
+          </>
+          )}
         </div>
 
         {/* Right: Live Phone Preview */}

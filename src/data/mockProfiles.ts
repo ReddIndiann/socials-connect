@@ -48,6 +48,42 @@ export const THEME_STYLES: Record<
     text: 'text-white',
     muted: 'text-rose-200/70',
   },
+  ocean: {
+    name: 'Ocean Deep',
+    bg: 'bg-gradient-to-b from-sky-950 via-blue-950 to-slate-950',
+    card: 'bg-sky-950/60 border-sky-400/20',
+    button: 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/25 text-sky-50',
+    accent: 'text-sky-400',
+    text: 'text-white',
+    muted: 'text-sky-200/70',
+  },
+  forest: {
+    name: 'Forest Gold',
+    bg: 'bg-gradient-to-br from-emerald-950 via-stone-950 to-amber-950',
+    card: 'bg-emerald-950/60 border-amber-400/20',
+    button: 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/25 text-amber-50',
+    accent: 'text-amber-400',
+    text: 'text-white',
+    muted: 'text-stone-300',
+  },
+  crimson: {
+    name: 'Crimson Velvet',
+    bg: 'bg-gradient-to-b from-red-950 via-neutral-950 to-black',
+    card: 'bg-red-950/50 border-red-400/20',
+    button: 'bg-red-500/15 hover:bg-red-500/25 border-red-400/25 text-red-50',
+    accent: 'text-red-400',
+    text: 'text-white',
+    muted: 'text-red-200/70',
+  },
+  sand: {
+    name: 'Warm Sand',
+    bg: 'bg-[#FAF6F0]',
+    card: 'bg-white border-[#E6DDD0] shadow-sm',
+    button: 'bg-white hover:bg-[#F3ECE1] border-[#D8CBB8] text-[#2C241B]',
+    accent: 'text-[#B45309]',
+    text: 'text-[#2C241B]',
+    muted: 'text-[#6B5B4B]',
+  },
 };
 
 export const DEFAULT_PROFILE: UserProfile = {

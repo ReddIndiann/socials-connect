@@ -1,18 +1,15 @@
-import { motion, type Variants } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ArrowRight,
-  ArrowUpRight,
-  Star,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
   Wifi,
   Zap,
-  Users,
-  Smartphone,
-  RefreshCw,
-  Share2,
-  QrCode,
-  Clock,
 } from 'lucide-react';
 import { UserProfile } from '../types';
+import { PhonePreview } from './PhonePreview';
 
 interface LandingPageProps {
   profile: UserProfile;
@@ -20,259 +17,225 @@ interface LandingPageProps {
   onSimulateTap: () => void;
 }
 
+const EASE = [0.22, 1, 0.36, 1] as const;
+const STAGGER = 0.12;
+
+const features = [
+  {
+    icon: Zap,
+    title: 'Instant NFC Tap',
+    description:
+      'Hold your card near any iPhone or Android. Your profile opens in under a second—no app required.',
+  },
+  {
+    icon: RefreshCw,
+    title: 'Update Anytime',
+    description:
+      'Change your phone number, socials, or bio in the builder. Your physical card updates live.',
+  },
+  {
+    icon: QrCode,
+    title: 'Built-in QR Backup',
+    description:
+      'Every profile includes a downloadable high-res QR code for older devices or print.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'One-Tap Save Contact',
+    description:
+      'Visitors save your name, numbers, and links straight to their phone contacts.',
+  },
+];
+
 export function LandingPage({
   profile,
   onOpenBuilder,
   onSimulateTap,
 }: LandingPageProps) {
-  void profile;
-
-  const bentoStats = [
-    { stat: '0.3s', desc: 'Tap-to-open speed', tag: 'INSTANT NFC', icon: Zap },
-    { stat: '2,500+', desc: 'Active creator profiles', tag: 'EAZZZYCONNECT', icon: Users },
-    { stat: '0', desc: 'Apps needed to view', tag: 'IOS + ANDROID', icon: Smartphone, link: true },
-    { stat: '100%', desc: 'Live link updates', tag: 'NO REPRINTS', icon: RefreshCw },
-    { stat: '15+', desc: 'Social platforms supported', tag: 'ALL LINKS', icon: Share2 },
-    { stat: '4.9/5', desc: 'Average user rating', tag: 'VERIFIED', icon: Star },
-    { stat: 'QR', desc: 'Backup on every card', tag: 'UNIVERSAL', icon: QrCode },
-    { stat: '24/7', desc: 'Profile availability', tag: 'CLOUD SYNC', icon: Clock },
-  ];
-
-  const containerVariants: Variants = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1, delayChildren: 0.05 },
-    },
-  };
-
-  const itemVariants: Variants = {
-    hidden: { opacity: 0, y: 16 },
-    show: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] },
-    },
-  };
-
   return (
-    <div className="bg-[#FAFAFA] text-black">
-      {/* Centered Hero */}
-      <section className="relative flex items-center justify-center overflow-hidden bg-[radial-gradient(#e5e5e5_1px,transparent_1px)] [background-size:24px_24px] py-16 sm:min-h-[calc(100vh-73px)] sm:py-20">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="show"
-          className="relative mx-auto max-w-4xl px-5 text-center sm:px-6"
-        >
-          <motion.h1
-            variants={itemVariants}
-            className="font-display text-3xl font-bold tracking-[-0.03em] text-black sm:text-6xl lg:text-[4.75rem] leading-[1.08] sm:leading-[1.03]"
-          >
-            One-tap NFC profiles
-            <br />
-            for modern creators
-          </motion.h1>
+    <div className="bg-[#FAFAFA] text-zinc-950 overflow-hidden">
+      {/* Soft background gradient for depth */}
+      <div aria-hidden="true" className="fixed inset-0 -z-10 pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-emerald-50/40 rounded-full blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-zinc-100/60 rounded-full blur-[120px]" />
+      </div>
 
-          <motion.p
-            variants={itemVariants}
-            className="mx-auto mt-4 max-w-2xl text-base text-neutral-600 sm:mt-6 sm:text-xl leading-relaxed"
-          >
-            For founders, creators, and teams who are done spelling out social
-            handles. Pair your custom eazzzyconnect page with an NFC card and
-            share everything in a single tap.
-          </motion.p>
-
+      {/* Hero Section — fits within one viewport height */}
+      <section className="mx-auto max-w-6xl px-4 min-h-[100dvh] sm:px-6 flex flex-col justify-center pt-10 sm:pt-16 pb-6 sm:pb-12">
+        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-10">
+          {/* Left Copy */}
           <motion.div
-            variants={itemVariants}
-            className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:mt-10 sm:flex-row sm:items-center sm:gap-4"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: EASE }}
+            className="lg:col-span-7"
           >
-            <button
-              type="button"
-              onClick={onOpenBuilder}
-              className="w-full sm:w-auto rounded-md bg-[#00E58B] px-7 py-3.5 text-sm sm:text-base font-semibold text-black transition hover:bg-[#00C978] cursor-pointer"
-            >
-              Build your profile
-            </button>
+            <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-widest text-emerald-600">
+              NFC digital business cards
+            </p>
+            <h1 className="mt-4 font-display text-5xl font-bold tracking-tighter text-zinc-950 leading-none sm:text-6xl lg:text-7xl text-balance">
+              Share your world with{' '}
+              <span className="text-emerald-600">one tap.</span>
+            </h1>
 
-            <button
-              type="button"
-              onClick={onSimulateTap}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-7 py-3.5 text-sm sm:text-base font-medium text-black transition hover:border-black cursor-pointer"
-            >
-              Preview NFC tap
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-zinc-600 sm:text-lg">
+              Build a clean digital profile for your socials, portfolio, and
+              contact info. Pair it with a custom NFC card or QR code and
+              connect effortlessly—no app required.
+            </p>
+
+            <div className="mt-10 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onOpenBuilder}
+                className="inline-flex items-center gap-2 rounded-xl bg-zinc-950 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/5 transition-all duration-200 hover:bg-zinc-800 hover:shadow-lg hover:shadow-black/10 active:scale-[0.97] cursor-pointer"
+              >
+                Build Your Profile
+                <ArrowRight className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onSimulateTap}
+                className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-6 py-3.5 text-sm font-semibold text-zinc-900 shadow-sm transition-all duration-200 hover:bg-zinc-50 hover:border-zinc-300 active:scale-[0.97] cursor-pointer"
+              >
+                <Wifi className="h-4 w-4 rotate-90 text-emerald-500" />
+                Preview Live Tap
+              </button>
+            </div>
+
+            {/* Trust / Quick Stats */}
+            <div className="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-zinc-200 pt-8">
+              <div>
+                <p className="font-display text-xl font-bold tracking-tight text-zinc-950">0.3s</p>
+                <p className="text-xs text-zinc-500">Tap-to-open</p>
+              </div>
+              <div>
+                <p className="font-display text-xl font-bold tracking-tight text-zinc-950">0 Apps</p>
+                <p className="text-xs text-zinc-500">iOS &amp; Android</p>
+              </div>
+              <div>
+                <p className="font-display text-xl font-bold tracking-tight text-zinc-950">Live</p>
+                <p className="text-xs text-zinc-500">Instant edits</p>
+              </div>
+            </div>
           </motion.div>
-        </motion.div>
+
+          {/* Right Preview */}
+          <motion.div
+            initial={{ opacity: 0, y: 22, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.65, delay: STAGGER, ease: EASE }}
+            className="lg:col-span-5 flex flex-col items-center"
+            style={{ perspective: 1200 }}
+          >
+            <motion.div
+              animate={{ rotateY: [-10, 10, -10], rotateX: [3, -3, 3] }}
+              transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+              style={{ transformStyle: 'preserve-3d' }}
+              className="relative w-full max-w-[280px] sm:max-w-[300px]"
+            >
+              <PhonePreview profile={profile} compact />
+            </motion.div>
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.4, delay: STAGGER * 3, ease: EASE }}
+              className="mt-6 text-xs text-zinc-500 text-center"
+            >
+              Your profile on any phone, no install needed
+            </motion.p>
+          </motion.div>
+        </div>
       </section>
 
-      {/* 4x2 Bento Metric Cards Grid */}
-      <section className="pb-16 md:pb-28">
+      {/* Scroll-Reveal Feature Stack */}
+      <section className="border-t border-zinc-200/60 bg-white py-20 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-            {bentoStats.map((item) => {
+          <div className="max-w-xl">
+            <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-widest text-emerald-600">
+              Why EazzzyConnect
+            </p>
+            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
+              Designed to be effortless.
+            </h2>
+          </div>
+
+          <div className="mt-14 space-y-12 sm:space-y-16">
+            {features.map((item, index) => {
               const Icon = item.icon;
+              const isRight = index % 2 === 1;
               return (
-                <div
-                  key={item.stat + item.tag}
-                  onClick={item.link ? onSimulateTap : undefined}
-                  className={`group flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-4 sm:p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-1 hover:shadow-md hover:border-neutral-300 ${
-                    item.link ? 'cursor-pointer hover:border-black' : ''
-                  }`}
+                <motion.div
+                  key={item.title}
+                  initial={{ opacity: 0, y: 28, scale: 0.97 }}
+                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                  viewport={{ once: false, amount: 0.5 }}
+                  transition={{ duration: 0.65, ease: EASE }}
+                  className={`group w-full md:w-[58%] ${
+                    isRight ? 'md:ml-auto' : 'md:mr-auto'
+                  } rounded-3xl border border-zinc-200/80 bg-[#FAFAFA] p-7 sm:p-10 transition-colors duration-500 ease-out hover:border-zinc-950 hover:bg-zinc-950 hover:shadow-md`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-black transition-colors group-hover:bg-[#00E58B] group-hover:border-[#00E58B]">
-                      <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-                    </div>
-                    {item.link && (
-                      <ArrowUpRight className="h-4 w-4 sm:h-5 sm:w-5 text-neutral-400" />
-                    )}
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white border border-zinc-200/80 text-zinc-950 shadow-sm transition-colors duration-500 ease-out group-hover:border-zinc-800 group-hover:bg-zinc-900">
+                    <Icon className="h-5 w-5 text-[#00E58B]" />
                   </div>
-
-                  <div className="mt-4 sm:mt-6">
-                    <p className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-black">
-                      {item.stat}
-                    </p>
-                    <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-neutral-600 leading-relaxed">
-                      {item.desc}
-                    </p>
-                  </div>
-
-                  <p className="mt-4 sm:mt-6 border-t border-neutral-100 pt-3 sm:pt-4 font-mono-tech text-[10px] sm:text-[11px] font-semibold tracking-wider text-neutral-400">
-                    {item.tag}
+                  <h3 className="mt-6 font-display text-xl sm:text-2xl font-bold text-zinc-950 transition-colors duration-500 ease-out group-hover:text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-3 text-sm sm:text-base leading-relaxed text-zinc-600 transition-colors duration-500 ease-out group-hover:text-zinc-300">
+                    {item.description}
                   </p>
-                </div>
+                </motion.div>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* Two-Column Feature Section + Isometric Wireframe */}
-      <section className="overflow-hidden border-t border-neutral-200 bg-white py-14 sm:py-20 md:py-28">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="grid items-center gap-12 lg:grid-cols-12">
-            {/* Left Copy + Outcomes / What you get */}
-            <motion.div
-              variants={{
-                hidden: { opacity: 0 },
-                show: {
-                  opacity: 1,
-                  transition: { staggerChildren: 0.12 },
-                },
-              }}
-              initial="hidden"
-              whileInView="show"
-              viewport={{ once: true, amount: 0.2 }}
-              className="lg:col-span-6"
+      {/* Bottom CTA */}
+      <section className="border-t border-zinc-200/60 bg-[#FAFAFA] py-24 sm:py-28">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.25, ease: EASE }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Ready in under 2 minutes
+          </motion.div>
+          <motion.h2
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.35, ease: EASE }}
+            className="mt-5 font-display text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl text-balance"
+          >
+            Create your digital card today.
+          </motion.h2>
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.45, ease: EASE }}
+            className="mx-auto mt-3 max-w-md text-sm text-zinc-600 sm:text-base"
+          >
+            Customize your links, pick a theme, and send an NFC card enquiry
+            when you&apos;re ready.
+          </motion.p>
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.55, ease: EASE }}
+            className="mt-10 flex justify-center"
+          >
+            <button
+              type="button"
+              onClick={onOpenBuilder}
+              className="inline-flex items-center gap-2 rounded-xl bg-zinc-950 px-7 py-4 text-sm font-semibold text-white shadow-lg shadow-black/5 transition-all duration-200 hover:bg-zinc-800 hover:shadow-lg hover:shadow-black/10 active:scale-[0.97] cursor-pointer"
             >
-              <motion.h2
-                variants={itemVariants}
-                className="font-display text-3xl font-bold tracking-tight text-black sm:text-4xl"
-              >
-                Instant tap-to-connect
-              </motion.h2>
-
-              <div className="mt-5 space-y-4 text-base text-neutral-600 leading-relaxed">
-                <motion.p variants={itemVariants}>
-                  For creators and teams who want to share their entire digital
-                  presence without paper cards or awkward handle spelling.
-                </motion.p>
-                <motion.p variants={itemVariants}>
-                  We turn your links, bio, and contact card into a fast,
-                  mobile-first page that opens the moment your NFC card touches
-                  any phone.
-                </motion.p>
-              </div>
-
-              <motion.button
-                variants={itemVariants}
-                type="button"
-                onClick={onOpenBuilder}
-                className="mt-7 inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-md bg-[#00E58B] px-6 py-3 text-sm font-semibold text-black transition hover:bg-[#00C978] cursor-pointer"
-              >
-                Open profile builder
-                <ArrowRight className="h-4 w-4" />
-              </motion.button>
-
-              <div className="mt-10 sm:mt-12 grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 border-t border-neutral-200 pt-8">
-                <motion.div variants={itemVariants}>
-                  <h3 className="font-display text-sm font-bold text-black">
-                    Outcomes
-                  </h3>
-                  <p className="mt-2 text-sm text-neutral-600 leading-relaxed">
-                    Faster networking, higher profile visits, zero app friction,
-                    and instant contact saves.
-                  </p>
-                </motion.div>
-                <motion.div variants={itemVariants}>
-                  <h3 className="font-display text-sm font-bold text-black">
-                    What you get
-                  </h3>
-                  <p className="mt-2 text-sm text-neutral-600 leading-relaxed">
-                    Custom eazzzyconnect URL, live theme editor, NTAG215 card
-                    pairing, and QR code backup.
-                  </p>
-                </motion.div>
-              </div>
-            </motion.div>
-
-            {/* Right: eazzzyconnect NFC Card + Phone Tap Visual */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 24 }}
-              whileInView={{ opacity: 1, scale: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.65, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-              className="flex items-center justify-center lg:col-span-6"
-            >
-              <div className="relative flex h-80 w-full max-w-sm items-center justify-center">
-                {/* Minimalist Phone Frame */}
-                <div className="h-72 w-44 rounded-[2rem] border-2 border-neutral-200 bg-neutral-50 p-3 shadow-md flex flex-col justify-between">
-                  <div className="mx-auto h-1.5 w-10 rounded-full bg-neutral-300" />
-                  <div className="space-y-2 px-1 text-center">
-                    <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-black text-xs font-bold text-[#00E58B]">
-                      AR
-                    </div>
-                    <div>
-                      <p className="font-display text-xs font-bold text-black">Kwame Mensah</p>
-                      <p className="text-[10px] text-neutral-500">eazzzyconnect.io/alex</p>
-                    </div>
-                    <div className="rounded-md bg-white border border-neutral-200 py-1.5 text-[10px] font-medium text-black">
-                      Instagram
-                    </div>
-                    <div className="rounded-md bg-white border border-neutral-200 py-1.5 text-[10px] font-medium text-black">
-                      LinkedIn
-                    </div>
-                    <div className="rounded-md bg-[#00E58B] py-1.5 text-[10px] font-semibold text-black">
-                      Save Contact
-                    </div>
-                  </div>
-                  <div className="mx-auto h-1 w-12 rounded-full bg-neutral-300" />
-                </div>
-
-                {/* Floating eazzzyconnect NFC Card */}
-                <motion.div
-                  animate={{ y: [0, -8, 0] }}
-                  transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute right-2 sm:-right-2 top-8 w-44 sm:w-52 rounded-xl bg-black p-4 text-white shadow-xl border border-neutral-800"
-                >
-                  <div className="flex items-center justify-between">
-                    <img
-                      src="/logo-icon.jpg"
-                      alt="eazzzyconnect"
-                      className="h-8 w-8 rounded-lg object-cover"
-                    />
-                    <Wifi className="h-5 w-5 rotate-90 text-[#00E58B]" />
-                  </div>
-                  <p className="mt-5 font-display text-sm font-bold">eazzzyconnect</p>
-                  <p className="font-mono-tech text-[11px] text-[#00E58B]">
-                    keep it eazzzy.
-                  </p>
-                </motion.div>
-              </div>
-            </motion.div>
-          </div>
+              Open Profile Builder
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </motion.div>
         </div>
       </section>
     </div>

@@ -11,7 +11,15 @@ export type SocialPlatform =
   | 'whatsapp'
   | 'spotify';
 
-export type ThemeId = 'midnight' | 'aurora' | 'minimal' | 'sunset';
+export type ThemeId =
+  | 'midnight'
+  | 'aurora'
+  | 'minimal'
+  | 'sunset'
+  | 'ocean'
+  | 'forest'
+  | 'crimson'
+  | 'sand';
 
 export interface SocialLink {
   id: string;

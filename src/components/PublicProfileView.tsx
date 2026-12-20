@@ -46,7 +46,7 @@ export function PublicProfileView({
 
   if (standalone) {
     return (
-      <div className={`min-h-screen ${theme.bg} px-4 py-10 flex flex-col items-center justify-between`}>
+      <div className={`min-h-[100dvh] ${theme.bg} px-4 pt-[max(40px,env(safe-area-inset-top))] pb-[max(40px,env(safe-area-inset-bottom))] flex flex-col items-center justify-between overflow-hidden overscroll-behavior-contain [touch-action:manipulation]`}>
         <div className="w-full max-w-md mx-auto">
           {/* Avatar + Name */}
           <div className="flex flex-col items-center text-center">
@@ -64,7 +64,7 @@ export function PublicProfileView({
               </span>
             </div>
 
-            <h1 className={`mt-4 font-display text-2xl font-bold tracking-tight ${theme.text}`}>
+            <h1 className={`mt-4 font-display text-2xl font-bold tracking-tight ${theme.text} [overflow-wrap:anywhere]`}>
               {profile.displayName || 'Your Name'}
             </h1>
 
@@ -75,7 +75,7 @@ export function PublicProfileView({
               </p>
             )}
 
-            <p className={`mt-3 text-sm leading-relaxed ${theme.muted} max-w-sm`}>
+            <p className={`mt-3 text-sm leading-relaxed ${theme.muted} max-w-sm line-clamp-3`}>
               {profile.bio}
             </p>
           </div>
@@ -84,7 +84,7 @@ export function PublicProfileView({
           <button
             type="button"
             onClick={handleSaveContact}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#E04400] cursor-pointer"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00E58B] px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#00C978] cursor-pointer [touch-action:manipulation]"
           >
             <UserPlus className="h-4 w-4" />
             Save Contact
@@ -100,7 +100,7 @@ export function PublicProfileView({
                   href={link.url || '#'}
                   target="_blank"
                   rel="noreferrer"
-                  className={`group flex items-center justify-between rounded-xl border px-4 py-3.5 text-left transition ${theme.button}`}
+                  className={`group flex items-center justify-between rounded-xl border px-4 py-3.5 text-left transition ${theme.button} [touch-action:manipulation]`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className={`shrink-0 ${meta.color}`}>

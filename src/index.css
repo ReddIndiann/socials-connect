@@ -5,6 +5,10 @@
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     font-weight: 400;
     letter-spacing: -0.01em;
+    background-color: #FAFAFA;
+    color: #09090B;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   .sr-only {
@@ -126,4 +130,31 @@
   .preview-link:hover::before {
     transform: translateX(100%);
   }
+}
+
+/* Mobile-native: prevent sticky hover states on touch devices.
+   After a tap, :hover can "stick" on mobile. Gate hover-only visual
+   changes to fine-pointer devices so the NFC tap page feels like an app. */
+@media (hover: none) and (pointer: coarse) {
+  :hover {
+    background: inherit !important;
+    background-color: inherit !important;
+    border-color: inherit !important;
+    transform: none !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+  }
+  :active {
+    transform: none !important;
+  }
+}
+
+/* Remove the default mobile tap highlight so custom button states feel native. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Ensure 100dvh-based pages don't get clipped by the mobile address bar. */
+html, body {
+  touch-action: manipulation;
 }
