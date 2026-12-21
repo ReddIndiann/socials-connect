@@ -83,14 +83,21 @@ export function OnboardingWizard({
     if (step > 0) setStep((s) => s - 1);
   };
 
-  const handlePhotoUpload = (file: File | undefined) => {
+  const handlePhotoUpload = (file: File | undefined, target: 'avatar' | 'cover' = 'avatar') => {
     if (!file) return;
     setIsUploadingPhoto(true);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setHasUploadedPhoto(true);
-        onChange({ ...profile, avatarUrl: reader.result, coverUrl: reader.result });
+        if (target === 'avatar') {
+          setHasUploadedPhoto(true);
+          onChange({
+            ...profile,
+            avatarUrl: reader.result,
+          });
+        } else {
+          onChange({ ...profile, coverUrl: reader.result });
+        }
       }
       setIsUploadingPhoto(false);
     };
@@ -101,7 +108,7 @@ export function OnboardingWizard({
   const progress = ((step + 1) / TOTAL_STEPS) * 100;
 
   return (
-    <div className="flex min-h-[calc(100dvh-56px)] flex-col items-center justify-center bg-gray-300 px-4 py-12">
+    <div className="flex min-h-[calc(100dvh-56px)] flex-col items-center justify-start bg-gray-300 px-4 py-4 sm:justify-center sm:py-12">
       <div
         className={`w-full rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.08)] sm:p-10 ${
           step === 7 ? 'max-w-5xl' : 'max-w-xl'
@@ -174,7 +181,7 @@ export function OnboardingWizard({
                       )
                     }
                     placeholder="yourname"
-                    className="w-full min-w-0 bg-transparent pl-1 text-sm font-semibold text-[#0f172a] outline-none"
+                    className="w-full min-w-0 bg-transparent pl-1 text-base sm:text-sm font-semibold text-[#0f172a] outline-none"
                   />
                   {handleStatus === 'checking' && (
                     <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-400" />
@@ -258,31 +265,67 @@ export function OnboardingWizard({
               <p className="mt-2 text-sm text-[#5c6778]">
                 A clear portrait helps people recognize you right away.
               </p>
-              <div className="mt-6 flex items-center gap-5">
-                {isUploadingPhoto ? (
-                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-slate-100 ring-2 ring-slate-200">
-                    <Loader2 className="h-6 w-6 animate-spin text-[#2563eb]" />
-                  </div>
-                ) : (
-                  hasUploadedPhoto &&
-                  (profile.coverUrl || profile.avatarUrl) && (
-                    <img
-                      src={profile.coverUrl || profile.avatarUrl}
-                      alt="Preview"
-                      className="h-20 w-20 rounded-2xl object-cover shadow-sm ring-2 ring-slate-100"
+              <div className="mt-6 space-y-5">
+                <div className="flex items-center gap-5">
+                  {isUploadingPhoto ? (
+                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-slate-100 ring-2 ring-slate-200">
+                      <Loader2 className="h-6 w-6 animate-spin text-[#2563eb]" />
+                    </div>
+                  ) : (
+                    hasUploadedPhoto &&
+                    profile.avatarUrl && (
+                      <img
+                        src={profile.avatarUrl}
+                        alt="Profile preview"
+                        className="h-20 w-20 rounded-2xl object-cover shadow-sm ring-2 ring-slate-100"
+                      />
+                    )
+                  )}
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-[#0f172a] hover:bg-slate-100 cursor-pointer">
+                    <Upload className="h-4 w-4" />
+                    {hasUploadedPhoto ? 'Change Photo' : 'Upload Photo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handlePhotoUpload(e.target.files?.[0], 'avatar')}
                     />
-                  )
-                )}
-                <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-[#0f172a] hover:bg-slate-100 cursor-pointer">
-                  <Upload className="h-4 w-4" />
-                  {hasUploadedPhoto ? 'Change Photo' : 'Upload Photo'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => handlePhotoUpload(e.target.files?.[0])}
-                  />
-                </label>
+                  </label>
+                </div>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <p className="mb-2 text-xs font-semibold text-slate-600">
+                    Cover Photo <span className="font-normal text-slate-400">(optional)</span>
+                  </p>
+                  <div className="flex items-center gap-4">
+                    {profile.coverUrl && (
+                      <img
+                        src={profile.coverUrl}
+                        alt="Cover preview"
+                        className="h-14 w-24 rounded-xl object-cover shadow-sm ring-1 ring-slate-200"
+                      />
+                    )}
+                    <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-[#0f172a] hover:bg-slate-100 cursor-pointer">
+                      <Upload className="h-4 w-4" />
+                      {profile.coverUrl ? 'Change Cover' : 'Upload Cover Photo'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handlePhotoUpload(e.target.files?.[0], 'cover')}
+                      />
+                    </label>
+                    {profile.coverUrl && (
+                      <button
+                        type="button"
+                        onClick={() => onChange({ ...profile, coverUrl: '' })}
+                        className="rounded-xl px-3 py-2 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-red-600 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -366,14 +409,14 @@ export function OnboardingWizard({
                   value={profile.spotlightLabel || ''}
                   onChange={(e) => update('spotlightLabel', e.target.value)}
                   placeholder="Button label (e.g. Visit my portfolio)"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-[#0f172a] outline-none focus:border-[#2563eb] focus:bg-white"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-base sm:text-sm text-[#0f172a] outline-none focus:border-[#2563eb] focus:bg-white"
                 />
                 <input
                   type="url"
                   value={profile.spotlightUrl || ''}
                   onChange={(e) => update('spotlightUrl', e.target.value)}
                   placeholder="https://yourwebsite.com"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-[#0f172a] outline-none focus:border-[#2563eb] focus:bg-white"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-base sm:text-sm text-[#0f172a] outline-none focus:border-[#2563eb] focus:bg-white"
                 />
               </div>
             </div>
@@ -474,7 +517,7 @@ export function OnboardingWizard({
           )}
 
           {/* Navigation */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-5">
+          <div className="sticky bottom-0 z-10 -mx-6 flex items-center justify-between gap-2 border-t border-slate-100 bg-white/95 px-6 pb-2 pt-3 backdrop-blur-sm sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-5">
             <button
               type="button"
               onClick={back}

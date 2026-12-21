@@ -1,12 +1,17 @@
 import {
+  Dribbble,
+  Facebook,
   Ghost,
   Github,
   Globe,
   Instagram,
+  Phone,
   Linkedin,
   Mail,
   MessageCircle,
   Music,
+  Palette,
+  Send,
   Share2,
   Twitter,
   Youtube,
@@ -60,11 +65,23 @@ export function SocialIcon({
     case 'whatsapp':
       return <MessageCircle className={className} />;
     case 'spotify':
+    case 'applemusic':
+    case 'audiomack':
       return <Music className={className} />;
     case 'tiktok':
       return <Share2 className={className} />;
     case 'snapchat':
       return <Ghost className={className} />;
+    case 'phone':
+      return <Phone className={className} />;
+    case 'facebook':
+      return <Facebook className={className} />;
+    case 'telegram':
+      return <Send className={className} />;
+    case 'behance':
+      return <Palette className={className} />;
+    case 'dribbble':
+      return <Dribbble className={className} />;
     case 'website':
     default:
       return <Globe className={className} />;

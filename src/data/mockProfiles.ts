@@ -13,13 +13,13 @@ export const THEME_STYLES: Record<
   }
 > = {
   midnight: {
-    name: 'Midnight Obsidian',
-    bg: 'bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950',
-    card: 'bg-slate-900/80 border-white/10',
+    name: 'Dark',
+    bg: 'bg-zinc-950',
+    card: 'bg-zinc-900/90 border-white/10',
     button: 'bg-white/10 hover:bg-white/15 border-white/15 text-white',
-    accent: 'text-indigo-400',
+    accent: 'text-zinc-300',
     text: 'text-white',
-    muted: 'text-slate-400',
+    muted: 'text-zinc-400',
   },
   aurora: {
     name: 'Aurora Glass',

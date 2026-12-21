@@ -191,8 +191,20 @@ export function App() {
     return () => unsub();
   }, [initialHandle]);
 
-  const handleAuth = (u: AppUser) => {
+  const handleAuth = async (u: AppUser) => {
     setUser(u);
+    try {
+      const q = query(collection(db, 'profiles'), where('ownerId', '==', u.id));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const saved = snap.docs[0].data() as UserProfile;
+        setProfile(saved);
+        setView('builder');
+        return;
+      }
+    } catch {
+      // Fall through to onboarding if lookup fails
+    }
     setProfile((p) => ({
       ...p,
       displayName: u.displayName || '',

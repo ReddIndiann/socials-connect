@@ -20,7 +20,7 @@ interface ProfileBuilderProps {
 }
 
 const PLATFORMS = Object.keys(PLATFORM_META) as SocialPlatform[];
-const THEMES = Object.keys(THEME_STYLES) as ThemeId[];
+const THEMES: ThemeId[] = ['minimal', 'midnight'];
 
 export function ProfileBuilder({
   profile,
@@ -136,6 +136,7 @@ export function ProfileBuilder({
     try {
       await onSave();
       setSaved(true);
+      setActiveSection(null);
       setTimeout(() => setSaved(false), 2000);
     } catch (err: unknown) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save profile.');
@@ -228,8 +229,8 @@ export function ProfileBuilder({
           onClick={() => setMobileTab('edit')}
           className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition cursor-pointer ${
             mobileTab === 'edit'
-              ? 'bg-[#0f172a] text-white shadow-sm'
-              : 'text-slate-500 hover:text-[#0f172a]'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Pencil className="h-3.5 w-3.5" />
@@ -240,8 +241,8 @@ export function ProfileBuilder({
           onClick={() => setMobileTab('preview')}
           className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
             mobileTab === 'preview'
-              ? 'bg-[#000000] text-[#FAFAFA]'
-              : 'text-[#525252] hover:text-[#000000]'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Eye className="h-3.5 w-3.5" />
@@ -253,8 +254,10 @@ export function ProfileBuilder({
         {/* Left Sidebar (Menu List or Full-Width Active Section) */}
         <div
           className={`space-y-4 lg:order-1 ${
+            mobileTab === 'preview' ? 'hidden lg:block' : 'block'
+          } ${
             activeSection === null
-              ? `lg:col-span-4 ${mobileTab === 'preview' ? 'hidden lg:block' : 'block'}`
+              ? 'lg:col-span-4'
               : 'lg:col-span-12 mx-auto w-full max-w-4xl'
           }`}
         >
@@ -466,10 +469,12 @@ export function ProfileBuilder({
             <div className="flex justify-end pt-2">
               <button
                 type="button"
-                onClick={() => setActiveSection('order')}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+                onClick={handleSave}
+                disabled={saving}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e293b] disabled:opacity-60 cursor-pointer"
               >
-                Next: Order Card →
+                <Save className="h-4 w-4" />
+                {saving ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </div>
@@ -774,10 +779,12 @@ export function ProfileBuilder({
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => setActiveSection('links')}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+              onClick={handleSave}
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e293b] disabled:opacity-60 cursor-pointer"
             >
-              Next: Social Links →
+              <Save className="h-4 w-4" />
+              {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
 
@@ -787,59 +794,67 @@ export function ProfileBuilder({
           {/* Photo & Text Layout Picker */}
           {activeSection === 'theme' && (
           <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_36px_rgba(15,23,42,0.05)] sm:p-7">
-            <h2 className="font-display text-lg font-bold tracking-tight text-[#0f172a] mb-1">
-              Photo &amp; Text Layout
-            </h2>
-            <p className="text-xs text-slate-500 mb-5">
-              Choose how your photo and name appear at the top of your page.
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {[
-                {
-                  id: 'split',
-                  name: 'Compact Split',
-                  desc: 'Small rounded-square photo beside your name.',
-                },
-                {
-                  id: 'large-circle',
-                  name: 'Large Circle',
-                  desc: 'Centered large circular avatar above your name.',
-                },
-                {
-                  id: 'small-circle',
-                  name: 'Small Circle',
-                  desc: 'Compact circular avatar beside your name.',
-                },
-                {
-                  id: 'banner',
-                  name: 'Full Banner',
-                  desc: 'Wide cover photo at the top above your bio.',
-                },
-              ].map((opt) => {
-                const active = (profile.photoLayout || 'split') === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() =>
-                      updateField(
-                        'photoLayout',
-                        opt.id as 'split' | 'large-circle' | 'small-circle' | 'banner'
-                      )
-                    }
-                    className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
-                      active
-                        ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <span className="block text-sm font-semibold text-[#0f172a]">
-                      {opt.name}
-                    </span>
-                    <span className="mt-1 block text-xs text-slate-500">{opt.desc}</span>
-                  </button>
-                );
-              })}
+            <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+              <div>
+                <h2 className="font-display text-lg font-bold tracking-tight text-[#0f172a] mb-1">
+                  Photo &amp; Text Layout
+                </h2>
+                <p className="text-xs text-slate-500 mb-5">
+                  Choose how your photo and name appear at the top of your page.
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                  {[
+                    {
+                      id: 'split',
+                      name: 'Compact Split',
+                      desc: 'Small rounded-square photo beside your name.',
+                    },
+                    {
+                      id: 'large-circle',
+                      name: 'Large Circle',
+                      desc: 'Centered large circular avatar above your name.',
+                    },
+                    {
+                      id: 'small-circle',
+                      name: 'Small Circle',
+                      desc: 'Compact circular avatar beside your name.',
+                    },
+                    {
+                      id: 'banner',
+                      name: 'Full Banner',
+                      desc: 'Wide cover photo at the top above your bio.',
+                    },
+                  ].map((opt) => {
+                    const active = (profile.photoLayout || 'split') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          updateField(
+                            'photoLayout',
+                            opt.id as 'split' | 'large-circle' | 'small-circle' | 'banner'
+                          )
+                        }
+                        className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
+                          active
+                            ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <span className="block text-sm font-semibold text-[#0f172a]">
+                          {opt.name}
+                        </span>
+                        <span className="mt-1 block text-xs text-slate-500">{opt.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <AboutPage profile={profile} frame />
+              </div>
             </div>
 
             {selectedCardId === 'custom-logo' && (
@@ -882,10 +897,12 @@ export function ProfileBuilder({
             <div className="flex justify-end pt-4">
               <button
                 type="button"
-                onClick={() => setActiveSection('share')}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+                onClick={handleSave}
+                disabled={saving}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e293b] disabled:opacity-60 cursor-pointer"
               >
-                Next: NFC &amp; QR →
+                <Save className="h-4 w-4" />
+                {saving ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </div>
@@ -999,10 +1016,12 @@ export function ProfileBuilder({
             <div className="flex justify-end pt-2">
               <button
                 type="button"
-                onClick={() => setActiveSection('theme')}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#000000] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:bg-[#262626] cursor-pointer"
+                onClick={handleSave}
+                disabled={saving}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e293b] disabled:opacity-60 cursor-pointer"
               >
-                Next: Layout →
+                <Save className="h-4 w-4" />
+                {saving ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </div>
@@ -1177,8 +1196,8 @@ export function ProfileBuilder({
           )}
         </div>
 
-        {/* Right: Live Page Preview (hidden while editing a section) */}
-        {activeSection === null && (
+        {/* Right: Live Page Preview (visible on desktop when menu is open, or on mobile when Preview tab is active) */}
+        {(activeSection === null || mobileTab === 'preview') && (
           <div
             className={`lg:order-2 lg:col-span-8 ${
               mobileTab === 'edit' ? 'hidden lg:block' : 'block'
@@ -1202,39 +1221,11 @@ export function ProfileBuilder({
                   Copy link ({profile.handle || 'you'})
                 </button>
               </div>
-              <div className="inline-flex rounded-full bg-white p-1 shadow-sm border border-slate-200/80">
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode('desktop')}
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                    previewMode === 'desktop'
-                      ? 'bg-[#0f172a] text-white'
-                      : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  Desktop
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode('mobile')}
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                    previewMode === 'mobile'
-                      ? 'bg-[#0f172a] text-white'
-                      : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  Mobile
-                </button>
-              </div>
             </div>
 
-            {previewMode === 'desktop' ? (
-              <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                <AboutPage profile={profile} frame />
-              </div>
-            ) : (
-              <PhonePreview profile={profile} compact />
-            )}
+            <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+              <AboutPage profile={profile} frame />
+            </div>
           </div>
           </div>
         )}

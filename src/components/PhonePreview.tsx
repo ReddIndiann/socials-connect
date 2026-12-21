@@ -1,4 +1,5 @@
 import { ExternalLink, UserPlus } from 'lucide-react';
+import { THEME_STYLES } from '../data/mockProfiles';
 import { UserProfile } from '../types';
 import { SocialIcon } from './SocialIcon';
 
@@ -9,9 +10,11 @@ interface PhonePreviewProps {
 }
 
 export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePreviewProps) {
-  const photo = profile.coverUrl || profile.avatarUrl;
+  const avatar = profile.avatarUrl || profile.coverUrl;
+  const cover = profile.coverUrl;
   const layout = profile.photoLayout || 'split';
   const ctaLabel = profile.spotlightLabel || 'Visit my website';
+  const theme = THEME_STYLES[profile.theme || 'minimal'] || THEME_STYLES.minimal;
 
   return (
     <div
@@ -30,11 +33,11 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
         <div className="relative rounded-[2.85rem] bg-[#0B0B0C] p-[9px]">
           {/* Screen */}
           <div
-            className={`relative flex flex-col overflow-y-auto rounded-[2.3rem] bg-white text-[#1a2332] ${compact ? 'h-[450px]' : 'h-[540px] sm:h-[600px]'
+            className={`relative flex flex-col overflow-y-auto rounded-[2.3rem] ${theme.bg} ${theme.text} ${compact ? 'h-[450px]' : 'h-[540px] sm:h-[600px]'
               }`}
           >
             {/* iOS Status Bar + Dynamic Island */}
-            <div className="sticky top-0 z-10 flex items-center justify-between bg-white/95 px-6 pt-3 pb-2 text-[11px] font-semibold text-[#1a2332] backdrop-blur-sm">
+            <div className="sticky top-0 z-10 flex items-center justify-between bg-white/95 px-6 pt-3 pb-2 text-[11px] font-semibold text-inherit backdrop-blur-sm">
               <span>9:41</span>
 
               {/* Dynamic Island */}
@@ -49,47 +52,53 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
 
             {/* Mobile-tailored AboutPage Content */}
             <div className="flex-1 px-5 pt-4 pb-6 text-left">
-              {layout === 'banner' && photo && (
+              {(cover || (layout === 'banner' && avatar)) && (
                 <img
-                  src={photo}
-                  alt={profile.displayName || 'Profile'}
-                  className="mb-4 h-28 w-full rounded-xl object-cover shadow-sm"
+                  src={cover || avatar}
+                  alt={profile.displayName || 'Cover'}
+                  className={`h-28 w-full rounded-xl object-cover shadow-sm ${
+                    cover && layout !== 'banner' ? 'mb-0' : 'mb-4'
+                  }`}
                 />
               )}
 
               {layout === 'large-circle' ? (
                 <div className="flex flex-col items-center text-center">
-                  {photo && (
+                  {avatar && (
                     <img
-                      src={photo}
+                      src={avatar}
                       alt={profile.displayName || 'Profile'}
-                      className="mb-3 h-20 w-20 rounded-full object-cover ring-2 ring-[#eef3f8] shadow-sm"
+                      className={`mb-3 h-20 w-20 rounded-full object-cover shadow-md ${
+                        cover ? 'relative z-10 -mt-10 ring-4 ring-white' : 'ring-2 ring-[#eef3f8]'
+                      }`}
                     />
                   )}
-                  <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-[#1a2332]">
+                  <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-inherit">
                     {profile.displayName || 'Your Name'}
                   </h3>
                   {(profile.headline || profile.location) && (
-                    <p className="mt-1 text-xs font-medium leading-snug text-[#5c6778]">
+                    <p className="mt-1 text-xs font-medium leading-snug ${theme.muted}">
                       {profile.headline || profile.location}
                     </p>
                   )}
                 </div>
               ) : layout === 'small-circle' ? (
-                <div className="flex items-center gap-3">
-                  {photo && (
+                <div className={`flex items-start gap-3 ${cover ? 'px-1.5 pt-1.5' : ''}`}>
+                  {avatar && (
                     <img
-                      src={photo}
+                      src={avatar}
                       alt={profile.displayName || 'Profile'}
-                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-[#eef3f8] shadow-sm"
+                      className={`h-12 w-12 shrink-0 rounded-full object-cover shadow-md ${
+                        cover ? 'relative z-10 -mt-7 ring-4 ring-white' : 'ring-2 ring-[#eef3f8]'
+                      }`}
                     />
                   )}
                   <div className="min-w-0">
-                    <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-[#1a2332] truncate">
+                    <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-inherit truncate">
                       {profile.displayName || 'Your Name'}
                     </h3>
                     {(profile.headline || profile.location) && (
-                      <p className="mt-1 text-xs font-medium leading-snug text-[#5c6778] line-clamp-2">
+                      <p className="mt-1 text-xs font-medium leading-snug ${theme.muted} line-clamp-2">
                         {profile.headline || profile.location}
                       </p>
                     )}
@@ -97,30 +106,30 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                 </div>
               ) : layout === 'banner' ? (
                 <div>
-                  <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-[#1a2332]">
+                  <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-inherit">
                     {profile.displayName || 'Your Name'}
                   </h3>
                   {(profile.headline || profile.location) && (
-                    <p className="mt-1 text-xs font-medium leading-snug text-[#5c6778]">
+                    <p className="mt-1 text-xs font-medium leading-snug ${theme.muted}">
                       {profile.headline || profile.location}
                     </p>
                   )}
                 </div>
               ) : (
                 <div className="flex items-center gap-3.5">
-                  {photo && (
+                  {avatar && (
                     <img
-                      src={photo}
+                      src={avatar}
                       alt={profile.displayName || 'Profile'}
                       className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-sm"
                     />
                   )}
                   <div className="min-w-0">
-                    <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-[#1a2332] truncate">
+                    <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-inherit truncate">
                       {profile.displayName || 'Your Name'}
                     </h3>
                     {(profile.headline || profile.location) && (
-                      <p className="mt-1 text-xs font-medium leading-snug text-[#5c6778] line-clamp-2">
+                      <p className="mt-1 text-xs font-medium leading-snug ${theme.muted} line-clamp-2">
                         {profile.headline || profile.location}
                       </p>
                     )}
@@ -133,7 +142,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                   href={profile.spotlightUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#4e74aa] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[#426590]"
+                  className={`mt-5 flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${theme.button}`}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span className="truncate">{ctaLabel}</span>
@@ -141,7 +150,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
               ) : (
                 <button
                   type="button"
-                  className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#4e74aa] px-3 py-2.5 text-xs font-semibold text-white"
+                  className={`mt-5 flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${theme.button}`}
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Save my contact
@@ -149,7 +158,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
               )}
 
               {profile.bio && (
-                <p className="mt-4 text-xs leading-relaxed text-[#3c4656]">
+                <p className="mt-4 text-xs leading-relaxed ${theme.muted}">
                   {profile.bio}
                 </p>
               )}
@@ -159,7 +168,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                   <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#9aa3b2]">
                     Location
                   </p>
-                  <p className="mt-1 text-xs text-[#3c4656]">{profile.location}</p>
+                  <p className="mt-1 text-xs ${theme.muted}">{profile.location}</p>
                 </div>
               )}
 
@@ -170,15 +179,15 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {profile.links.map((link) => (
-                      <button
-                        key={link.id}
-                        type="button"
-                        onClick={() => onLinkClick?.(link.id)}
-                        title={link.label}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eef3f8] text-[#1a2332] hover:bg-[#dce5f2] cursor-pointer"
-                      >
-                        <SocialIcon platform={link.platform} className="h-4 w-4" />
-                      </button>
+                  <button
+                    key={link.id}
+                    type="button"
+                    onClick={() => onLinkClick?.(link.id)}
+                    title={link.label}
+                    className={`flex h-8 w-8 items-center justify-center rounded-full border transition cursor-pointer ${theme.button}`}
+                  >
+                    <SocialIcon platform={link.platform} className="h-4 w-4" />
+                  </button>
                     ))}
                   </div>
                 </div>

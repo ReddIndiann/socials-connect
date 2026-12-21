@@ -28,6 +28,7 @@ import {
   UserProfile,
 } from '../types';
 import { PhonePreview } from './PhonePreview';
+import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META } from './SocialIcon';
 
 interface AdminOrdersProps {
@@ -163,6 +164,24 @@ export function AdminOrders({
                 <p className="font-mono-tech text-[11px] text-slate-500">Admin Console</p>
               </div>
             </div>
+            <div className="flex items-center gap-2 lg:hidden">
+              <button
+                type="button"
+                onClick={onBackToSite}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Site
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
+            </div>
           </div>
 
           <nav className="mt-4 flex lg:flex-col gap-1.5 overflow-x-auto">
@@ -244,7 +263,7 @@ export function AdminOrders({
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 p-5 sm:p-8 lg:p-10 max-w-5xl">
+      <div className="flex-1 min-w-0 w-full p-4 sm:p-8 lg:p-10 max-w-5xl">
         {tab === 'settings' ? (
           <div className="space-y-6 max-w-2xl">
             <div className="border-b border-[#D6E0EE] pb-4">
@@ -281,9 +300,9 @@ export function AdminOrders({
                   onChange={(e) => setDefaultTheme(e.target.value as ThemeId)}
                   className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none"
                 >
-                  {(Object.keys(THEME_STYLES) as ThemeId[]).map((id) => (
+                  {(['minimal', 'midnight'] as ThemeId[]).map((id) => (
                     <option key={id} value={id}>
-                      {THEME_STYLES[id].name}
+                      {id === 'minimal' ? 'Light (White)' : 'Dark'}
                     </option>
                   ))}
                 </select>
@@ -435,6 +454,16 @@ export function AdminOrders({
                             </>
                           )}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraft({ ...p });
+                            setTab('create');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#CBD7E8] bg-white px-3 py-2 text-xs font-semibold text-[#021849] hover:bg-[#EAF0F8] cursor-pointer"
+                        >
+                          Edit
+                        </button>
                         <a
                           href={url}
                           target="_blank"
@@ -495,52 +524,95 @@ export function AdminOrders({
                 </div>
               )}
 
-              {/* Photo Upload */}
-              <div className="flex items-center gap-4">
-                <img
-                  src={
-                    draft.avatarUrl ||
-                    '/kwame-avatar.jpg'
-                  }
-                  alt={draft.displayName || 'User'}
-                  className="h-14 w-14 shrink-0 rounded-full object-cover border border-[#D6E0EE]"
-                />
-                <label className="inline-flex items-center gap-2 rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-xs font-semibold text-[#021849] hover:bg-[#EAF0F8] cursor-pointer">
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload Photo
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result !== 'string') return;
-                        const img = new Image();
-                        img.onload = () => {
-                          const size = 320;
-                          const canvas = document.createElement('canvas');
-                          canvas.width = size;
-                          canvas.height = size;
-                          const ctx = canvas.getContext('2d');
-                          if (!ctx) return;
-                          const min = Math.min(img.width, img.height);
-                          const sx = (img.width - min) / 2;
-                          const sy = (img.height - min) / 2;
-                          ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
+              {/* Photo & Cover Upload */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <img
+                    src={
+                      draft.avatarUrl ||
+                      '/kwame-avatar.jpg'
+                    }
+                    alt={draft.displayName || 'User'}
+                    className="h-14 w-14 shrink-0 rounded-full object-cover border border-[#D6E0EE]"
+                  />
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-xs font-semibold text-[#021849] hover:bg-[#EAF0F8] cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload Photo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result !== 'string') return;
+                          const img = new Image();
+                          img.onload = () => {
+                            const size = 320;
+                            const canvas = document.createElement('canvas');
+                            canvas.width = size;
+                            canvas.height = size;
+                            const ctx = canvas.getContext('2d');
+                            if (!ctx) return;
+                            const min = Math.min(img.width, img.height);
+                            const sx = (img.width - min) / 2;
+                            const sy = (img.height - min) / 2;
+                            ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
+                            setDraft((prev) => ({
+                              ...prev,
+                              avatarUrl: canvas.toDataURL('image/jpeg', 0.8),
+                            }));
+                          };
+                          img.src = reader.result;
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  {draft.coverUrl && (
+                    <img
+                      src={draft.coverUrl}
+                      alt="Cover preview"
+                      className="h-12 w-20 shrink-0 rounded-xl object-cover border border-[#D6E0EE]"
+                    />
+                  )}
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-xs font-semibold text-[#021849] hover:bg-[#EAF0F8] cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    {draft.coverUrl ? 'Change Cover' : 'Upload Cover Photo (optional)'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result !== 'string') return;
                           setDraft((prev) => ({
                             ...prev,
-                            avatarUrl: canvas.toDataURL('image/jpeg', 0.8),
+                            coverUrl: reader.result as string,
                           }));
                         };
-                        img.src = reader.result;
-                      };
-                      reader.readAsDataURL(file);
-                    }}
-                  />
-                </label>
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  {draft.coverUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setDraft((prev) => ({ ...prev, coverUrl: '' }))}
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#4A5D7A] hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -568,7 +640,23 @@ export function AdminOrders({
                     type="text"
                     required
                     value={draft.displayName}
-                    onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      const prevSlug = draft.displayName
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, '')
+                        .slice(0, 24);
+                      const nextSlug = name
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, '')
+                        .slice(0, 24);
+                      const shouldAuto = !draft.handle || draft.handle === prevSlug;
+                      setDraft({
+                        ...draft,
+                        displayName: name,
+                        handle: shouldAuto ? nextSlug : draft.handle,
+                      });
+                    }}
                     placeholder="John Doe"
                     className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
                   />
@@ -602,9 +690,9 @@ export function AdminOrders({
                   onChange={(e) => setDraft({ ...draft, theme: e.target.value as ThemeId })}
                   className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none"
                 >
-                  {(Object.keys(THEME_STYLES) as ThemeId[]).map((id) => (
+                  {(['minimal', 'midnight'] as ThemeId[]).map((id) => (
                     <option key={id} value={id}>
-                      {THEME_STYLES[id].name}
+                      {id === 'minimal' ? 'Light (White)' : 'Dark'}
                     </option>
                   ))}
                 </select>
@@ -708,7 +796,9 @@ export function AdminOrders({
                 <span className="mb-4 font-mono-tech text-[10px] tracking-widest uppercase text-[#4A5D7A]">
                   Customer Preview
                 </span>
-                <PhonePreview profile={draft} compact />
+                <div className="w-full overflow-hidden rounded-2xl border border-[#D6E0EE] shadow-sm">
+                  <AboutPage profile={draft} frame />
+                </div>
               </div>
             </div>
           </div>
