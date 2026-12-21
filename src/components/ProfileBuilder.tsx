@@ -1192,11 +1192,14 @@ export function ProfileBuilder({
                 </span>
                 <button
                   type="button"
-                  onClick={copyNfcLink}
+                  onClick={() => {
+                    const url = `${window.location.origin}/?u=${profile.handle || 'kwamemensah'}`;
+                    navigator.clipboard?.writeText(url);
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
-                  {copiedLink ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
-                  {copiedLink ? 'Copied!' : `Copy link (${profile.handle || 'you'})`}
+                  <Copy className="h-3 w-3" />
+                  Copy link ({profile.handle || 'you'})
                 </button>
               </div>
               <div className="inline-flex rounded-full bg-white p-1 shadow-sm border border-slate-200/80">

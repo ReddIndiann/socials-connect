@@ -333,11 +333,11 @@ export function App() {
             profile={profile}
             onChange={setProfile}
             onComplete={() => {
-              handleSaveProfile();
+              handleSaveProfile(profile);
               setView('builder');
             }}
             onOrderCard={() => {
-              handleSaveProfile();
+              handleSaveProfile(profile);
               setView('builder');
             }}
           />

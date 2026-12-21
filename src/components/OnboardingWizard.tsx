@@ -103,7 +103,7 @@ export function OnboardingWizard({
   return (
     <div className="flex min-h-[calc(100dvh-56px)] flex-col items-center justify-center bg-gray-300 px-4 py-12">
       <div
-        className={`w-full rounded-3xl border border-slate-200/80 bg-white p-8 shadow-[0_20px_50px_rgba(15,23,42,0.08)] sm:p-10 ${
+        className={`w-full rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.08)] sm:p-10 ${
           step === 7 ? 'max-w-5xl' : 'max-w-xl'
         }`}
       >
@@ -140,7 +140,6 @@ export function OnboardingWizard({
               </p>
               <input
                 type="text"
-                autoFocus
                 value={profile.displayName}
                 onChange={(e) => {
                   const name = e.target.value;
@@ -225,7 +224,6 @@ export function OnboardingWizard({
               </p>
               <input
                 type="text"
-                autoFocus
                 value={profile.location || ''}
                 onChange={(e) => update('location', e.target.value)}
                 placeholder="e.g. Accra, Ghana"
@@ -244,7 +242,6 @@ export function OnboardingWizard({
               </p>
               <input
                 type="text"
-                autoFocus
                 value={profile.headline || ''}
                 onChange={(e) => update('headline', e.target.value)}
                 placeholder="e.g. Product Designer and Creator"
@@ -347,7 +344,6 @@ export function OnboardingWizard({
               </p>
               <textarea
                 rows={4}
-                autoFocus
                 value={profile.bio}
                 onChange={(e) => update('bio', e.target.value)}
                 placeholder="Hey, I'm..."
@@ -367,7 +363,6 @@ export function OnboardingWizard({
               <div className="mt-6 space-y-3">
                 <input
                   type="text"
-                  autoFocus
                   value={profile.spotlightLabel || ''}
                   onChange={(e) => update('spotlightLabel', e.target.value)}
                   placeholder="Button label (e.g. Visit my portfolio)"
@@ -479,7 +474,7 @@ export function OnboardingWizard({
           )}
 
           {/* Navigation */}
-          <div className="flex items-center justify-between pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-5">
             <button
               type="button"
               onClick={back}
@@ -505,7 +500,7 @@ export function OnboardingWizard({
               )}
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-full bg-[#0f172a] px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#1e293b] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0f172a] px-5 py-2.5 sm:px-6 sm:py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#1e293b] cursor-pointer"
               >
                 {step === TOTAL_STEPS - 1 ? 'Build My Page' : 'Continue'}
                 <ArrowRight className="h-4 w-4" />
