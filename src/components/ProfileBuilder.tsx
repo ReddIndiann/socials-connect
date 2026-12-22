@@ -202,25 +202,36 @@ export function ProfileBuilder({
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 border-b border-[#E5E5E5] pb-5 sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold text-[#000000] sm:text-3xl">
-            Profile Builder
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-[#525252] break-words">
-            {user ? (
-              <>
-                Signed in as <span className="font-semibold text-[#000000]">{user.displayName}</span>{' '}
-                <span className="hidden sm:inline">({user.email})</span>
-              </>
-            ) : (
-              'Customize your page freely. Sign in when you are ready to save.'
-            )}
-          </p>
-        </div>
+    <div className="relative min-h-[100dvh] overflow-hidden bg-white">
+      {/* Soft pastel radial glows */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-24 top-1/4 h-[420px] w-[420px] rounded-full bg-sky-200/35 blur-[110px]" />
+        <div className="absolute -right-24 top-1/3 h-[420px] w-[420px] rounded-full bg-amber-100/45 blur-[110px]" />
       </div>
+
+      <div className="relative z-10 mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+        {/* Header */}
+        <div className="mb-6 flex flex-col gap-4 border-b border-slate-200/70 pb-5 sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center gap-2 text-xs font-bold tracking-tight text-[#0f172a]">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#0f172a]" />
+              eazzzyconnect.
+            </div>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-[#0f172a] sm:text-3xl">
+              Profile Builder
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-[#5c6778] break-words">
+              {user ? (
+                <>
+                  Signed in as <span className="font-semibold text-[#0f172a]">{user.displayName}</span>{' '}
+                  <span className="hidden sm:inline">({user.email})</span>
+                </>
+              ) : (
+                'Customize your page freely. Sign in when you are ready to save.'
+              )}
+            </p>
+          </div>
+        </div>
 
       {/* Mobile Edit / Preview Switcher */}
       <div className="mb-6 grid grid-cols-2 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm lg:hidden">
@@ -1229,6 +1240,7 @@ export function ProfileBuilder({
           </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

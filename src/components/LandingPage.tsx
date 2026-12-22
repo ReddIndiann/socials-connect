@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, QrCode, RefreshCw, Zap } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, QrCode, RefreshCw, Star, Zap } from 'lucide-react';
 import { UserProfile } from '../types';
 import { AboutPage } from './PublicProfileView';
 
@@ -46,69 +45,130 @@ const plans = [
   },
 ];
 
-const HERO_BACKGROUNDS = [
-  'https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&w=1800&q=80',
-  'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1800&q=80',
-  'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1800&q=80',
+const TRUST_AVATARS = [
+  'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=120&q=80',
+  'https://images.unsplash.com/photo-1506277886164-e25aa3f4ef7f?auto=format&fit=crop&w=120&q=80',
+  'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=120&q=80',
+  'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&w=120&q=80',
 ];
 
 export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPageProps) {
   void onSimulateTap;
-  const [bgIndex, setBgIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setBgIndex((prev) => (prev + 1) % HERO_BACKGROUNDS.length);
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   return (
     <div className="bg-[#eef3f8] text-[#1a2332]">
-      <section className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-hidden px-4 py-16 text-center sm:px-6">
-        <div aria-hidden="true" className="absolute inset-0">
-          {HERO_BACKGROUNDS.map((src, index) => (
-            <img
-              key={src}
-              src={src}
-              alt=""
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-                index === bgIndex ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          ))}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#eef3f8]/45 via-[#eef3f8]/35 to-[#eef3f8]/65" />
+      <section className="relative flex min-h-[76dvh] w-full flex-col justify-between overflow-hidden bg-white px-4 pb-8 pt-5 sm:min-h-[92dvh] sm:px-8 sm:pb-12 sm:pt-6">
+        {/* Soft pastel radial glows */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -left-24 top-1/4 h-[420px] w-[420px] rounded-full bg-sky-200/45 blur-[110px]" />
+          <div className="absolute -right-24 top-1/3 h-[420px] w-[420px] rounded-full bg-amber-100/60 blur-[110px]" />
         </div>
 
-        <div className="relative z-10 mx-auto max-w-4xl">
-          <h1 className="text-6xl font-extrabold tracking-tight text-[#0f172a] drop-shadow-[0_2px_10px_rgba(255,255,255,0.75)] sm:text-7xl lg:text-8xl">
-            ONE PAGE FOR
-            <span className="block text-[#2563eb]">WHO YOU ARE</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-xl text-lg font-medium leading-relaxed text-[#1e293b] drop-shadow-[0_1px_6px_rgba(255,255,255,0.85)] sm:text-xl">
-            A clean page for your story, links, and contact. Share it with a tap or a code.
-          </p>
+        {/* Top Navigation */}
+        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between">
+          <a href="#" className="flex items-center gap-2 text-lg font-bold tracking-tight text-[#0f172a]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border-[3px] border-[#0f172a]" />
+            <span>eazzzyconnect.</span>
+          </a>
+
+          <nav className="hidden items-center gap-1 rounded-full bg-[#f1f5f9]/90 p-1 text-sm font-medium text-[#5c6778] md:flex">
+            <a href="#" className="rounded-full bg-white px-4 py-1.5 text-[#0f172a] shadow-xs">
+              Home
+            </a>
+            <a href="#features" className="rounded-full px-4 py-1.5 transition hover:text-[#0f172a]">
+              Features
+            </a>
+            <a href="#how-it-works" className="rounded-full px-4 py-1.5 transition hover:text-[#0f172a]">
+              How it works
+            </a>
+            <button
+              type="button"
+              onClick={onOpenBuilder}
+              className="rounded-full px-4 py-1.5 transition hover:text-[#0f172a] cursor-pointer"
+            >
+              Builder
+            </button>
+          </nav>
+
           <button
             type="button"
             onClick={onOpenBuilder}
-            className="mt-10 inline-flex items-center gap-2 rounded-full bg-[#0f172a] px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-[#0f172a]/20 hover:bg-[#1e293b] cursor-pointer"
+            className="inline-flex items-center gap-2.5 rounded-full bg-[#0f172a] py-1.5 pl-4 pr-1.5 text-sm font-medium text-white transition hover:bg-[#1e293b] cursor-pointer"
           >
-            Get Started
-            <ArrowRight className="h-4 w-4" />
+            <span>Get Started</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#0f172a]">
+              <ArrowUpRight className="h-4 w-4" />
+            </span>
           </button>
+        </header>
+
+        {/* Hero Centerpiece */}
+        <div className="relative z-10 mx-auto my-auto max-w-4xl py-8 text-center sm:py-16">
+          <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#0f172a] sm:text-6xl lg:text-7xl">
+            One clean page for
+            <span className="mt-1 block">who you are</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#5c6778] sm:mt-6 sm:text-lg">
+            Share your story, links, and contact details in a single tap or QR scan. No app to
+            install—just your page, always up to date.
+          </p>
+
+          <div className="mt-9 flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-6">
+            <button
+              type="button"
+              onClick={onOpenBuilder}
+              className="inline-flex items-center gap-3 rounded-full bg-[#0f172a] py-2 pl-6 pr-2 text-sm font-semibold text-white shadow-lg shadow-[#0f172a]/15 transition hover:bg-[#1e293b] cursor-pointer"
+            >
+              <span>Get Started</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#0f172a]">
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="flex -space-x-2.5">
+                {TRUST_AVATARS.map((src, i) => (
+                  <img
+                    key={src}
+                    src={src}
+                    alt={`Creator ${i + 1}`}
+                    className="h-9 w-9 rounded-full border-2 border-white object-cover"
+                  />
+                ))}
+              </div>
+              <div className="text-left">
+                <div className="flex items-center gap-0.5 text-amber-400">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  ))}
+                </div>
+                <p className="mt-0.5 text-xs font-medium text-[#5c6778]">
+                  Trusted by 100+ creators
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-4 pb-8 pt-8 sm:px-6">
-        <div className="overflow-hidden rounded-2xl bg-white shadow-[0_20px_50px_rgba(22,29,43,0.08)]">
+      <section className="mx-auto max-w-5xl px-4 pb-12 pt-4 sm:px-6">
+        <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_24px_70px_rgba(15,23,42,0.09)]">
+          <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-3">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+            </div>
+            <div className="rounded-full border border-slate-200/70 bg-white px-4 py-1 text-[11px] font-medium text-slate-500">
+              eazzzyconnect.io/{profile.handle || 'you'}
+            </div>
+            <div className="w-10" />
+          </div>
           <AboutPage profile={profile} frame />
         </div>
-        <p className="mt-3 text-center text-xs text-[#8b95a5]">
-          eazzzyconnect.io/{profile.handle || 'you'}
-        </p>
       </section>
 
-      <section id="features" className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
+      <section id="features" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-24">
         <div className="grid gap-8 md:grid-cols-3">
           {features.map((item) => {
             const Icon = item.icon;
@@ -128,7 +188,7 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
+      <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-24">
         <div className="text-center">
           <p className="text-xs font-semibold uppercase tracking-widest text-[#2563eb]">
             How it works
@@ -221,10 +281,12 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
               <button
                 type="button"
                 onClick={onOpenBuilder}
-                className="mt-8 inline-flex w-fit items-center gap-2 rounded-full bg-[#1b2330] px-6 py-3 text-sm font-semibold text-white hover:bg-[#2a3444] cursor-pointer"
+                className="mt-8 inline-flex w-fit items-center gap-2.5 rounded-full bg-[#0f172a] py-1.5 pl-5 pr-1.5 text-sm font-semibold text-white shadow-lg shadow-[#0f172a]/15 transition hover:bg-[#1e293b] cursor-pointer"
               >
-                Get Started
-                <ArrowRight className="h-4 w-4" />
+                <span>Get Started</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#0f172a]">
+                  <ArrowUpRight className="h-4 w-4" />
+                </span>
               </button>
             </div>
           </div>

@@ -108,22 +108,32 @@ export function OnboardingWizard({
   const progress = ((step + 1) / TOTAL_STEPS) * 100;
 
   return (
-    <div className="flex min-h-[calc(100dvh-56px)] flex-col items-center justify-start bg-gray-300 px-4 py-4 sm:justify-center sm:py-12">
+    <div className="relative flex min-h-[100dvh] flex-col items-center justify-start overflow-hidden bg-white px-4 py-6 sm:justify-center sm:py-12">
+      {/* Soft pastel radial glows */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-24 top-1/4 h-[420px] w-[420px] rounded-full bg-sky-200/45 blur-[110px]" />
+        <div className="absolute -right-24 top-1/3 h-[420px] w-[420px] rounded-full bg-amber-100/60 blur-[110px]" />
+      </div>
+
       <div
-        className={`w-full rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.08)] sm:p-10 ${
+        className={`relative z-10 w-full rounded-3xl border border-slate-200/70 bg-white/90 p-6 shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-md sm:p-10 ${
           step === 7 ? 'max-w-5xl' : 'max-w-xl'
         }`}
       >
-        {/* Top bar: Progress + Skip */}
+        {/* Top bar: Brand + Progress */}
         <div className="mb-8">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span className="flex items-center gap-2 font-bold tracking-tight text-[#0f172a]">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#0f172a]" />
+              eazzzyconnect.
+            </span>
+            <span className="rounded-full bg-[#f1f5f9] px-3 py-1 text-[11px] font-semibold text-[#0f172a]">
               Step {step + 1} of {TOTAL_STEPS}
             </span>
           </div>
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
             <div
-              className="h-full rounded-full bg-[#2563eb] transition-all duration-300"
+              className="h-full rounded-full bg-[#0f172a] transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -543,10 +553,12 @@ export function OnboardingWizard({
               )}
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-full bg-[#0f172a] px-5 py-2.5 sm:px-6 sm:py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#1e293b] cursor-pointer"
+                className="inline-flex items-center gap-2.5 rounded-full bg-[#0f172a] py-1.5 pl-5 pr-1.5 text-sm font-semibold text-white shadow-lg shadow-[#0f172a]/15 transition hover:bg-[#1e293b] cursor-pointer"
               >
-                {step === TOTAL_STEPS - 1 ? 'Build My Page' : 'Continue'}
-                <ArrowRight className="h-4 w-4" />
+                <span>{step === TOTAL_STEPS - 1 ? 'Build My Page' : 'Continue'}</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#0f172a]">
+                  <ArrowRight className="h-4 w-4" />
+                </span>
               </button>
             </div>
           </div>

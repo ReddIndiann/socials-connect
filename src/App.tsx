@@ -223,6 +223,8 @@ export function App() {
 
   const handleLogout = async () => {
     await signOut(auth);
+    localStorage.removeItem('taplink_profile');
+    setProfile(DEFAULT_PROFILE);
     setUser(null);
     setView('landing');
   };
@@ -281,55 +283,6 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#eef3f8] text-[#1a2332] flex flex-col">
-      {/* Top Navbar */}
-      {!isStandaloneTap && !isAdminShell && (
-      <header className="sticky top-0 z-40 border-b border-white/50 bg-[#eef3f8]/55 backdrop-blur-xl backdrop-saturate-150 shadow-[0_4px_24px_rgba(22,29,43,0.06)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <button
-            type="button"
-            onClick={() => setView('landing')}
-            className="text-[15px] font-semibold tracking-tight text-[#1a2332] cursor-pointer"
-          >
-            eazzzyconnect
-          </button>
-
-          <nav className="flex items-center gap-4 sm:gap-6">
-            <button
-              type="button"
-              onClick={() => goSection('features')}
-              className="hidden text-sm font-medium text-[#5c6778] hover:text-[#1a2332] sm:inline cursor-pointer"
-            >
-              Features
-            </button>
-            <button
-              type="button"
-              onClick={openBuilder}
-              className="rounded-full bg-[#0f172a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1e293b] cursor-pointer"
-            >
-              {user ? 'Your page' : 'Get your free page'}
-            </button>
-            {user ? (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="text-sm text-[#5c6778] hover:text-[#1a2332] cursor-pointer"
-              >
-                Sign out
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openLogin}
-                className="text-sm text-[#5c6778] hover:text-[#1a2332] cursor-pointer"
-              >
-                Log In
-              </button>
-            )}
-          </nav>
-        </div>
-      </header>
-      )}
-
       {/* Main Content */}
       <main id="main" className="flex-1">
         {view === 'landing' && (
