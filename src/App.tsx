@@ -46,7 +46,14 @@ export function App() {
   const [profile, setProfile] = useState<UserProfile>(() => {
     try {
       const raw = localStorage.getItem('taplink_profile');
-      const saved = raw ? (JSON.parse(raw) as UserProfile) : null;
+      const parsed = raw ? (JSON.parse(raw) as UserProfile) : null;
+      const saved =
+        parsed && (parsed.handle === 'alexrivera' || parsed.displayName === 'Alex Rivera')
+          ? null
+          : parsed;
+      if (parsed && !saved) {
+        localStorage.removeItem('taplink_profile');
+      }
       if (initialHandle) {
         if (saved && saved.handle === initialHandle) return saved;
         return { ...DEFAULT_PROFILE, handle: initialHandle };
