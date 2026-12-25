@@ -57,7 +57,7 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
 
   return (
     <div className="bg-[#eef3f8] text-[#1a2332]">
-      <section className="relative flex min-h-[76dvh] w-full flex-col justify-between overflow-hidden bg-white px-4 pb-8 pt-5 sm:min-h-[92dvh] sm:px-8 sm:pb-12 sm:pt-6">
+      <section className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden bg-white px-4 pb-8 pt-5 sm:px-8 sm:pb-12 sm:pt-6">
         {/* Soft pastel radial glows */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute -left-24 top-1/4 h-[420px] w-[420px] rounded-full bg-sky-200/45 blur-[110px]" />
@@ -224,120 +224,7 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
         </div>
       </section>
 
-      <section className="bg-white py-20">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <div className="grid gap-8 md:grid-cols-3">
-            <div className="rounded-2xl bg-[#eef3f8] p-8">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#4b93f7]">
-                Professional
-              </p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#161d2b]">
-                Ready in One Tap.
-              </h2>
-              <p className="mt-3 text-base leading-relaxed text-[#5c6778]">
-                Make a strong first impression with a clean personal page and NFC card that opens
-                instantly on any phone—no app required.
-              </p>
-              <ul className="mt-6 space-y-2.5 text-sm text-[#3c4656]">
-                <li>Works on iPhone &amp; Android</li>
-                <li>Opens in under a second</li>
-                <li>Built-in QR code backup</li>
-                <li>One-tap save contact</li>
-              </ul>
-            </div>
-
-            <div className="rounded-2xl bg-[#eef3f8] p-8">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#4b93f7]">
-                Authentic
-              </p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#161d2b]">
-                Your Story, Your Way.
-              </h2>
-              <p className="mt-3 text-base leading-relaxed text-[#5c6778]">
-                Bring your bio, links, portfolio, and contact details together in one place that
-                looks like you.
-              </p>
-              <ul className="mt-6 space-y-2.5 text-sm text-[#3c4656]">
-                <li>Custom bio &amp; photo</li>
-                <li>All your social &amp; work links</li>
-                <li>Update anytime, live</li>
-                <li>Same link &amp; card forever</li>
-              </ul>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-2xl bg-[#eef3f8] p-8">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#4b93f7]">
-                  Simple
-                </p>
-                <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#161d2b]">
-                  Effortless to Share.
-                </h2>
-                <p className="mt-3 text-base leading-relaxed text-[#5c6778]">
-                  Build your page once. Share it with a tap of your NFC card, a quick QR scan, or a
-                  single link.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenBuilder}
-                className="mt-8 inline-flex w-fit items-center gap-2.5 rounded-full bg-[#0f172a] py-1.5 pl-5 pr-1.5 text-sm font-semibold text-white shadow-lg shadow-[#0f172a]/15 transition hover:bg-[#1e293b] cursor-pointer"
-              >
-                <span>Get Started</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#0f172a]">
-                  <ArrowUpRight className="h-4 w-4" />
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-14 grid gap-8 rounded-2xl bg-[#eef3f8] p-10 md:grid-cols-3">
-            {[
-              ['1', 'Build your page', 'Add your name, photo, bio, and links in minutes.'],
-              ['2', 'Pair a card or QR', 'Order a programmed NFC card or download your QR code.'],
-              ['3', 'Tap & connect', 'Share your full profile with anyone in one tap.'],
-            ].map(([n, title, text]) => (
-              <div key={n} className="text-center">
-                <p className="text-sm font-semibold text-[#4b93f7]">{n}</p>
-                <h3 className="mt-2 text-lg font-semibold text-[#161d2b]">{title}</h3>
-                <p className="mt-1.5 text-sm text-[#5c6778]">{text}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-20 text-center">
-            <h2 className="text-3xl font-bold tracking-tight text-[#161d2b]">
-              Everything You Need to Connect
-            </h2>
-            <p className="mt-2 text-base text-[#5c6778]">
-              Three simple tools that replace paper business cards for good
-            </p>
-            <div className="mt-10 grid gap-6 text-left md:grid-cols-3">
-              {[
-                {
-                  title: 'Instant NFC Tap',
-                  text: 'Tap your card on any modern smartphone to open your profile—no app or setup needed for the other person.',
-                },
-                {
-                  title: 'Live Profile Updates',
-                  text: 'Change your number, role, or links anytime in the builder. Your physical card always points to the latest version.',
-                },
-                {
-                  title: 'QR & Direct Link',
-                  text: 'Every profile comes with a clean link and downloadable QR code for older devices, resumes, and print.',
-                },
-              ].map((card) => (
-                <div key={card.title} className="rounded-2xl bg-[#eef3f8] p-8">
-                  <h3 className="text-lg font-semibold text-[#161d2b]">{card.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#5c6778]">{card.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-white py-20">
+      <section className="bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
           <h2 className="text-3xl font-bold tracking-tight text-[#161d2b]">This could be you.</h2>
           <p className="mt-2 text-base text-[#5c6778]">
