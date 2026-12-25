@@ -49,6 +49,7 @@ export interface UserProfile {
   bio: string;
   avatarUrl: string;
   coverUrl?: string;
+  showCover?: boolean;
   location?: string;
   email?: string;
   phone?: string;

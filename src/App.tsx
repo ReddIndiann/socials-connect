@@ -20,6 +20,30 @@ type AppUser = {
   displayName: string;
 };
 
+function isDemoProfile(p: UserProfile | null | undefined): boolean {
+  if (!p) return false;
+  return (
+    p.displayName === DEFAULT_PROFILE.displayName &&
+    (p.bio === DEFAULT_PROFILE.bio || p.avatarUrl === DEFAULT_PROFILE.avatarUrl)
+  );
+}
+
+function createFreshProfile(displayName: string): UserProfile {
+  return {
+    ...DEFAULT_PROFILE,
+    displayName,
+    handle: '',
+    headline: '',
+    location: '',
+    bio: '',
+    spotlightLabel: 'Visit my website',
+    spotlightUrl: '',
+    avatarUrl: '',
+    coverUrl: '',
+    links: [],
+  };
+}
+
 export function App() {
   const initialHandle =
     typeof window !== 'undefined'
@@ -36,7 +60,8 @@ export function App() {
       if (new URLSearchParams(window.location.search).get('view') === 'eleken') {
         return 'eleken';
       }
-      const saved = sessionStorage.getItem('eazzzy_view') as View | null;
+      const saved = (localStorage.getItem('eazzzy_view') ||
+        sessionStorage.getItem('eazzzy_view')) as View | null;
       if (saved && ['landing', 'onboarding', 'builder', 'auth', 'admin'].includes(saved)) {
         return saved;
       }
@@ -47,10 +72,12 @@ export function App() {
     try {
       const raw = localStorage.getItem('taplink_profile');
       const parsed = raw ? (JSON.parse(raw) as UserProfile) : null;
-      const saved =
-        parsed && (parsed.handle === 'alexrivera' || parsed.displayName === 'Alex Rivera')
-          ? null
-          : parsed;
+      const isLegacyOrDemo =
+        parsed &&
+        (parsed.handle === 'alexrivera' ||
+          parsed.displayName === 'Alex Rivera' ||
+          isDemoProfile(parsed));
+      const saved = isLegacyOrDemo ? null : parsed;
       if (parsed && !saved) {
         localStorage.removeItem('taplink_profile');
       }
@@ -65,13 +92,34 @@ export function App() {
   });
 
   const [loadingPublicProfile, setLoadingPublicProfile] = useState(Boolean(initialHandle));
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authReady, setAuthReady] = useState(false);
 
-  // Fetch public profile & increment tap count when ?u=<handle> is in the URL
+  // Persist current view across refreshes
   useEffect(() => {
     if (typeof window !== 'undefined' && view !== 'tap') {
-      sessionStorage.setItem('eazzzy_view', view);
+      try {
+        localStorage.setItem('eazzzy_view', view);
+        sessionStorage.setItem('eazzzy_view', view);
+      } catch {
+        // ignore storage quota errors
+      }
     }
   }, [view]);
+
+  // Persist in-progress profile edits across refreshes (never persist demo data or ?u= public views)
+  useEffect(() => {
+    if (typeof window === 'undefined' || initialHandle || !user?.id || isDemoProfile(profile)) {
+      return;
+    }
+    try {
+      localStorage.setItem('taplink_profile', JSON.stringify(profile));
+      localStorage.setItem('taplink_profile_owner', user.id);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [profile, initialHandle, user?.id]);
 
   useEffect(() => {
     if (!initialHandle) return;
@@ -106,9 +154,6 @@ export function App() {
     setProfile(toSave);
     localStorage.setItem('taplink_profile', JSON.stringify(toSave));
   };
-  const [user, setUser] = useState<AppUser | null>(null);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const [authReady, setAuthReady] = useState(false);
   const [orders, setOrders] = useState<CardOrder[]>(() => {
     try {
       const raw = localStorage.getItem('taplink_orders');
@@ -119,12 +164,6 @@ export function App() {
   });
 
   // Load orders from Firestore for Admin
-  useEffect(() => {
-    if (typeof window !== 'undefined' && view !== 'tap') {
-      sessionStorage.setItem('eazzzy_view', view);
-    }
-  }, [view]);
-
   useEffect(() => {
     if (!user || user.email.toLowerCase() !== 'a@gmail.com') return;
     getDocs(collection(db, 'orders'))
@@ -166,28 +205,57 @@ export function App() {
 
   // Listen to Firebase auth state on mount
   useEffect(() => {
-    if (typeof window !== 'undefined' && view !== 'tap') {
-      sessionStorage.setItem('eazzzy_view', view);
-    }
-  }, [view]);
-
-  useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
+        const displayName =
+          firebaseUser.displayName ?? firebaseUser.email?.split('@')[0] ?? 'User';
         setUser({
           id: firebaseUser.uid,
           email: firebaseUser.email ?? '',
-          displayName: firebaseUser.displayName ?? firebaseUser.email?.split('@')[0] ?? 'User',
+          displayName,
         });
-        if (!initialHandle) {
+
+        let hasRealDraftForUser = false;
+        try {
+          const savedOwner = localStorage.getItem('taplink_profile_owner');
+          const rawDraft = localStorage.getItem('taplink_profile');
+          const parsedDraft = rawDraft ? (JSON.parse(rawDraft) as UserProfile) : null;
+          hasRealDraftForUser =
+            savedOwner === firebaseUser.uid &&
+            Boolean(parsedDraft) &&
+            !isDemoProfile(parsedDraft);
+        } catch {
+          hasRealDraftForUser = false;
+        }
+
+        if (!initialHandle && !hasRealDraftForUser) {
           try {
             const q = query(collection(db, 'profiles'), where('ownerId', '==', firebaseUser.uid));
             const snap = await getDocs(q);
             if (!snap.empty) {
-              setProfile(snap.docs[0].data() as UserProfile);
+              const loaded = snap.docs[0].data() as UserProfile;
+              setProfile(loaded);
+              try {
+                localStorage.setItem('taplink_profile', JSON.stringify(loaded));
+                localStorage.setItem('taplink_profile_owner', firebaseUser.uid);
+              } catch {
+                // ignore storage quota errors
+              }
+            } else {
+              const fresh = createFreshProfile(firebaseUser.displayName ?? '');
+              setProfile(fresh);
+              try {
+                localStorage.setItem('taplink_profile', JSON.stringify(fresh));
+                localStorage.setItem('taplink_profile_owner', firebaseUser.uid);
+              } catch {
+                // ignore storage quota errors
+              }
             }
           } catch {
-            // ignore if Firestore rules not yet configured
+            // If Firestore lookup fails, still never leave demo Kwame Mensah in onboarding/builder
+            setProfile((prev) =>
+              isDemoProfile(prev) ? createFreshProfile(firebaseUser.displayName ?? '') : prev
+            );
           }
         }
       } else {
@@ -200,37 +268,44 @@ export function App() {
 
   const handleAuth = async (u: AppUser) => {
     setUser(u);
+    localStorage.setItem('taplink_profile_owner', u.id);
     try {
       const q = query(collection(db, 'profiles'), where('ownerId', '==', u.id));
       const snap = await getDocs(q);
       if (!snap.empty) {
         const saved = snap.docs[0].data() as UserProfile;
         setProfile(saved);
+        try {
+          localStorage.setItem('taplink_profile', JSON.stringify(saved));
+        } catch {
+          // ignore storage quota errors
+        }
+        localStorage.removeItem('eazzzy_onboarding_step');
         setView('builder');
         return;
       }
     } catch {
       // Fall through to onboarding if lookup fails
     }
-    setProfile((p) => ({
-      ...p,
-      displayName: u.displayName || '',
-      handle: (u.displayName || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24),
-      headline: '',
-      location: '',
-      bio: '',
-      spotlightLabel: 'Visit my website',
-      spotlightUrl: '',
-      avatarUrl: '',
-      coverUrl: '',
-      links: [],
-    }));
+    const freshProfile = createFreshProfile(u.displayName || '');
+    setProfile(freshProfile);
+    try {
+      localStorage.setItem('taplink_profile', JSON.stringify(freshProfile));
+      localStorage.setItem('eazzzy_onboarding_step', '0');
+    } catch {
+      // ignore storage quota errors
+    }
     setView('onboarding');
   };
 
   const handleLogout = async () => {
     await signOut(auth);
     localStorage.removeItem('taplink_profile');
+    localStorage.removeItem('taplink_profile_owner');
+    localStorage.removeItem('eazzzy_view');
+    localStorage.removeItem('eazzzy_onboarding_step');
+    sessionStorage.removeItem('eazzzy_view');
+    sessionStorage.removeItem('eazzzy_builder_section');
     setProfile(DEFAULT_PROFILE);
     setUser(null);
     setView('landing');
@@ -294,7 +369,7 @@ export function App() {
       <main id="main" className="flex-1">
         {view === 'landing' && (
           <LandingPage
-            profile={profile}
+            profile={user && profile.displayName ? profile : DEFAULT_PROFILE}
             onOpenBuilder={openBuilder}
             onSimulateTap={() => setView('tap')}
           />
@@ -304,12 +379,16 @@ export function App() {
           <OnboardingWizard
             profile={profile}
             onChange={setProfile}
-            onComplete={() => {
-              handleSaveProfile(profile);
+            onComplete={async () => {
+              await handleSaveProfile(profile);
+              localStorage.removeItem('eazzzy_onboarding_step');
+              sessionStorage.removeItem('eazzzy_builder_section');
               setView('builder');
             }}
-            onOrderCard={() => {
-              handleSaveProfile(profile);
+            onOrderCard={async () => {
+              await handleSaveProfile(profile);
+              localStorage.removeItem('eazzzy_onboarding_step');
+              sessionStorage.setItem('eazzzy_builder_section', 'order');
               setView('builder');
             }}
           />
@@ -329,10 +408,7 @@ export function App() {
           ) : (
             <AuthPage
               onBack={() => setView('landing')}
-              onAuth={(u) => {
-                setUser(u);
-                setView('onboarding');
-              }}
+              onAuth={handleAuth}
               initialMode={authMode}
             />
           ))}

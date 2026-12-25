@@ -1,6 +1,7 @@
-import { ExternalLink, UserPlus } from 'lucide-react';
+import { ExternalLink, User, UserPlus } from 'lucide-react';
 import { THEME_STYLES } from '../data/mockProfiles';
 import { UserProfile } from '../types';
+import { getInitials } from './ImageCropModal';
 import { SocialIcon } from './SocialIcon';
 
 interface PhonePreviewProps {
@@ -10,11 +11,18 @@ interface PhonePreviewProps {
 }
 
 export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePreviewProps) {
-  const avatar = profile.avatarUrl || profile.coverUrl;
-  const cover = profile.coverUrl;
-  const layout = profile.photoLayout || 'split';
+  const showCoverBanner = profile.showCover !== false;
+  const cover = showCoverBanner ? profile.coverUrl : undefined;
+  const avatar = profile.avatarUrl || cover;
+  const layout = profile.photoLayout || 'small-circle';
   const ctaLabel = profile.spotlightLabel || 'Visit my website';
   const theme = THEME_STYLES[profile.theme || 'minimal'] || THEME_STYLES.minimal;
+  const isDark = profile.theme === 'midnight';
+  const initials = getInitials(profile.displayName);
+  const overlapsCover = Boolean(cover) && (layout === 'large-circle' || layout === 'small-circle');
+  const avatarFallbackBg = isDark
+    ? 'bg-zinc-800 text-zinc-200 border border-white/10'
+    : 'bg-[#e2eaf4] text-[#1e3a5f] border border-[#cbd7e8]';
 
   return (
     <div
@@ -37,7 +45,11 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
               }`}
           >
             {/* iOS Status Bar + Dynamic Island */}
-            <div className="sticky top-0 z-10 flex items-center justify-between bg-white/95 px-6 pt-3 pb-2 text-[11px] font-semibold text-inherit backdrop-blur-sm">
+            <div
+              className={`sticky top-0 z-10 flex items-center justify-between px-6 pt-3 pb-2 text-[11px] font-semibold text-inherit backdrop-blur-sm ${
+                isDark ? 'bg-zinc-950/95' : 'bg-[#F4F7FB]/95'
+              }`}
+            >
               <span>9:41</span>
 
               {/* Dynamic Island */}
@@ -52,53 +64,71 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
 
             {/* Mobile-tailored AboutPage Content */}
             <div className="flex-1 px-5 pt-4 pb-6 text-left">
-              {(cover || (layout === 'banner' && avatar)) && (
+              {showCoverBanner && (cover || (layout === 'banner' && avatar)) && (
                 <img
                   src={cover || avatar}
                   alt={profile.displayName || 'Cover'}
                   className={`h-28 w-full rounded-xl object-cover shadow-sm ${
-                    cover && layout !== 'banner' ? 'mb-0' : 'mb-4'
+                    overlapsCover ? 'mb-0' : 'mb-4'
                   }`}
                 />
               )}
 
               {layout === 'large-circle' ? (
                 <div className="flex flex-col items-center text-center">
-                  {avatar && (
+                  {avatar ? (
                     <img
                       src={avatar}
                       alt={profile.displayName || 'Profile'}
                       className={`mb-3 h-20 w-20 rounded-full object-cover shadow-md ${
-                        cover ? 'relative z-10 -mt-10 ring-4 ring-white' : 'ring-2 ring-[#eef3f8]'
+                        cover
+                          ? `relative z-10 -mt-10 ring-4 ${isDark ? 'ring-zinc-950' : 'ring-white'}`
+                          : `ring-2 ${isDark ? 'ring-white/15' : 'ring-[#eef3f8]'}`
                       }`}
                     />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className={`mb-3 flex h-20 w-20 items-center justify-center rounded-full text-lg font-bold tracking-wider shadow-sm ${avatarFallbackBg}`}
+                    >
+                      {initials || <User className="h-7 w-7 opacity-70" />}
+                    </div>
                   )}
                   <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-inherit">
                     {profile.displayName || 'Your Name'}
                   </h3>
                   {(profile.headline || profile.location) && (
-                    <p className="mt-1 text-xs font-medium leading-snug ${theme.muted}">
+                    <p className={`mt-1 text-xs font-medium leading-snug ${theme.muted}`}>
                       {profile.headline || profile.location}
                     </p>
                   )}
                 </div>
               ) : layout === 'small-circle' ? (
                 <div className={`flex items-start gap-3 ${cover ? 'px-1.5 pt-1.5' : ''}`}>
-                  {avatar && (
+                  {avatar ? (
                     <img
                       src={avatar}
                       alt={profile.displayName || 'Profile'}
                       className={`h-12 w-12 shrink-0 rounded-full object-cover shadow-md ${
-                        cover ? 'relative z-10 -mt-7 ring-4 ring-white' : 'ring-2 ring-[#eef3f8]'
+                        cover
+                          ? `relative z-10 -mt-7 ring-4 ${isDark ? 'ring-zinc-950' : 'ring-white'}`
+                          : `ring-2 ${isDark ? 'ring-white/15' : 'ring-[#eef3f8]'}`
                       }`}
                     />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold tracking-wider shadow-sm ${avatarFallbackBg}`}
+                    >
+                      {initials || <User className="h-5 w-5 opacity-70" />}
+                    </div>
                   )}
                   <div className="min-w-0">
                     <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-inherit truncate">
                       {profile.displayName || 'Your Name'}
                     </h3>
                     {(profile.headline || profile.location) && (
-                      <p className="mt-1 text-xs font-medium leading-snug ${theme.muted} line-clamp-2">
+                      <p className={`mt-1 text-xs font-medium leading-snug line-clamp-2 ${theme.muted}`}>
                         {profile.headline || profile.location}
                       </p>
                     )}
@@ -110,26 +140,33 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                     {profile.displayName || 'Your Name'}
                   </h3>
                   {(profile.headline || profile.location) && (
-                    <p className="mt-1 text-xs font-medium leading-snug ${theme.muted}">
+                    <p className={`mt-1 text-xs font-medium leading-snug ${theme.muted}`}>
                       {profile.headline || profile.location}
                     </p>
                   )}
                 </div>
               ) : (
                 <div className="flex items-center gap-3.5">
-                  {avatar && (
+                  {avatar ? (
                     <img
                       src={avatar}
                       alt={profile.displayName || 'Profile'}
                       className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-sm"
                     />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-base font-bold tracking-wider shadow-sm ${avatarFallbackBg}`}
+                    >
+                      {initials || <User className="h-6 w-6 opacity-70" />}
+                    </div>
                   )}
                   <div className="min-w-0">
                     <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-inherit truncate">
                       {profile.displayName || 'Your Name'}
                     </h3>
                     {(profile.headline || profile.location) && (
-                      <p className="mt-1 text-xs font-medium leading-snug ${theme.muted} line-clamp-2">
+                      <p className={`mt-1 text-xs font-medium leading-snug line-clamp-2 ${theme.muted}`}>
                         {profile.headline || profile.location}
                       </p>
                     )}
@@ -158,7 +195,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
               )}
 
               {profile.bio && (
-                <p className="mt-4 text-xs leading-relaxed ${theme.muted}">
+                <p className={`mt-4 text-xs leading-relaxed ${theme.muted}`}>
                   {profile.bio}
                 </p>
               )}
@@ -168,7 +205,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
                   <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#9aa3b2]">
                     Location
                   </p>
-                  <p className="mt-1 text-xs ${theme.muted}">{profile.location}</p>
+                  <p className={`mt-1 text-xs ${theme.muted}`}>{profile.location}</p>
                 </div>
               )}
 

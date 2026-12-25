@@ -164,7 +164,7 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
             </div>
             <div className="w-10" />
           </div>
-          <AboutPage profile={profile} frame />
+          <AboutPage profile={{ ...profile, photoLayout: 'small-circle' }} frame previewOnly />
         </div>
       </section>
 
@@ -270,7 +270,7 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
                     <img
                       src={member.avatar}
                       alt={member.name}
-                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                      className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-[#eef3f8] shadow-xs"
                     />
                     <div>
                       <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#1a2332]">

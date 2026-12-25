@@ -2,9 +2,15 @@ import { useEffect, useState } from 'react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import QRCode from 'qrcode';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, Copy, CreditCard, Download, Eye, Layout, Link2, Pencil, Plus, QrCode, Save, Share2, Trash2, Upload, User } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, Copy, CreditCard, Download, Eye, Info, Layout, Link2, Loader2, Moon, Pencil, Plus, QrCode, Save, Share2, Sun, Trash2, Upload, User } from 'lucide-react';
 import { NFC_PRODUCTS, THEME_STYLES } from '../data/mockProfiles';
 import { CardOrder, SocialLink, SocialPlatform, ThemeId, UserProfile } from '../types';
+import {
+  CropTarget,
+  ImageCropModal,
+  getInitials,
+  readImageFileForCrop,
+} from './ImageCropModal';
 import { PhonePreview } from './PhonePreview';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META, SocialIcon } from './SocialIcon';
@@ -21,6 +27,24 @@ interface ProfileBuilderProps {
 
 const PLATFORMS = Object.keys(PLATFORM_META) as SocialPlatform[];
 const THEMES: ThemeId[] = ['minimal', 'midnight'];
+
+function getDuplicateLinkIds(links: SocialLink[]): Set<string> {
+  const byKey = new Map<string, string[]>();
+  for (const link of links) {
+    const normalized = (link.label.trim() || PLATFORM_META[link.platform].label).toLowerCase();
+    const key = `${link.platform}::${normalized}`;
+    const ids = byKey.get(key) ?? [];
+    ids.push(link.id);
+    byKey.set(key, ids);
+  }
+  const dupes = new Set<string>();
+  for (const ids of byKey.values()) {
+    if (ids.length > 1) {
+      ids.slice(1).forEach((id) => dupes.add(id));
+    }
+  }
+  return dupes;
+}
 
 export function ProfileBuilder({
   profile,
@@ -39,6 +63,14 @@ export function ProfileBuilder({
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
   const [cardLogoUrl, setCardLogoUrl] = useState<string>('');
+  const [uploadingTarget, setUploadingTarget] = useState<CropTarget | null>(null);
+  const [photoError, setPhotoError] = useState('');
+  const [pendingCrop, setPendingCrop] = useState<{
+    src: string;
+    width: number;
+    height: number;
+    target: CropTarget;
+  } | null>(null);
   const [liveTaps, setLiveTaps] = useState<number>(profile.nfcTaps ?? 0);
 
   useEffect(() => {
@@ -103,7 +135,26 @@ export function ProfileBuilder({
       clearTimeout(timer);
     };
   }, [profile.displayName, profile.handle]);
-  const [activeSection, setActiveSection] = useState<'profile' | 'links' | 'theme' | 'share' | 'order' | null>(null);
+  const [activeSection, setActiveSection] = useState<'profile' | 'links' | 'theme' | 'share' | 'order' | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const saved = sessionStorage.getItem('eazzzy_builder_section');
+    if (saved && ['profile', 'links', 'theme', 'share', 'order'].includes(saved)) {
+      return saved as 'profile' | 'links' | 'theme' | 'share' | 'order';
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    try {
+      if (activeSection) {
+        sessionStorage.setItem('eazzzy_builder_section', activeSection);
+      } else {
+        sessionStorage.removeItem('eazzzy_builder_section');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeSection]);
   const [selectedCardId, setSelectedCardId] = useState(NFC_PRODUCTS[0].id);
   const [shippingName, setShippingName] = useState(user?.displayName || profile.displayName);
   const [phone, setPhone] = useState('');
@@ -126,7 +177,21 @@ export function ProfileBuilder({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const duplicateLinkIds = getDuplicateLinkIds(profile.links);
+
+  useEffect(() => {
+    if (duplicateLinkIds.size === 0 && saveError.includes('same platform')) {
+      setSaveError('');
+    }
+  }, [duplicateLinkIds.size, saveError]);
+
   const handleSave = async () => {
+    if (duplicateLinkIds.size > 0) {
+      setSaveError(
+        'Two or more links on the same platform share the exact same label. Rename at least one so visitors can tell them apart.'
+      );
+      return;
+    }
     if (!user) {
       onRequireAuth();
       return;
@@ -166,6 +231,30 @@ export function ProfileBuilder({
 
   const updateField = <K extends keyof UserProfile>(key: K, value: UserProfile[K]) => {
     onChange({ ...profile, [key]: value });
+  };
+
+  const handlePhotoUpload = async (file: File | undefined, target: CropTarget) => {
+    if (!file) return;
+    setPhotoError('');
+    setUploadingTarget(target);
+    try {
+      const decoded = await readImageFileForCrop(file);
+      setPendingCrop({ ...decoded, target });
+    } catch (err: unknown) {
+      setPhotoError(err instanceof Error ? err.message : 'Could not load that image.');
+    } finally {
+      setUploadingTarget(null);
+    }
+  };
+
+  const handleConfirmCrop = (dataUrl: string) => {
+    if (!pendingCrop) return;
+    if (pendingCrop.target === 'avatar') {
+      updateField('avatarUrl', dataUrl);
+    } else {
+      onChange({ ...profile, coverUrl: dataUrl, showCover: true });
+    }
+    setPendingCrop(null);
   };
 
   const addLink = () => {
@@ -297,7 +386,7 @@ export function ProfileBuilder({
                     id: 'theme',
                     icon: Layout,
                     title: 'Appearance',
-                    desc: 'Change your layout or photo.',
+                    desc: 'Switch light/dark theme or layout.',
                   },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -498,102 +587,111 @@ export function ProfileBuilder({
           <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_36px_rgba(15,23,42,0.05)] sm:p-7 space-y-5">
             <h2 className="font-display text-lg font-bold tracking-tight text-[#0f172a]">Profile Details</h2>
 
+            {photoError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                {photoError}
+              </div>
+            )}
+
             {/* Profile Photo Upload */}
-            <div className="flex items-center gap-4">
-              <img
-                src={
-                  profile.avatarUrl ||
-                  '/kwame-avatar.jpg'
-                }
-                alt={profile.displayName}
-                className="h-16 w-16 shrink-0 rounded-full object-cover border border-[#E5E5E5]"
-              />
+            <div className="flex flex-wrap items-center gap-4">
+              {uploadingTarget === 'avatar' ? (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-slate-100">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#2563eb]" />
+                </div>
+              ) : profile.avatarUrl ? (
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.displayName || 'Profile'}
+                  className="h-16 w-16 shrink-0 rounded-full object-cover border border-[#E5E5E5]"
+                />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-base font-bold text-slate-500">
+                  {getInitials(profile.displayName) || <User className="h-5 w-5" />}
+                </div>
+              )}
               <div>
-                <label className="inline-flex items-center gap-2 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2 text-xs font-semibold text-[#000000] transition hover:bg-[#F5F5F5] cursor-pointer">
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload Photo
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result !== 'string') return;
-                        const img = new Image();
-                        img.onload = () => {
-                          const size = 320;
-                          const canvas = document.createElement('canvas');
-                          canvas.width = size;
-                          canvas.height = size;
-                          const ctx = canvas.getContext('2d');
-                          if (!ctx) return;
-                          const min = Math.min(img.width, img.height);
-                          const sx = (img.width - min) / 2;
-                          const sy = (img.height - min) / 2;
-                          ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
-                          updateField('avatarUrl', canvas.toDataURL('image/jpeg', 0.8));
-                        };
-                        img.src = reader.result;
-                      };
-                      reader.readAsDataURL(file);
-                    }}
-                  />
-                </label>
-                <p className="mt-1 text-[11px] text-[#525252]">JPG, PNG or WebP</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2 text-xs font-semibold text-[#000000] transition hover:bg-[#F5F5F5] cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    {profile.avatarUrl ? 'Change Photo' : 'Upload Photo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        handlePhotoUpload(file, 'avatar');
+                      }}
+                    />
+                  </label>
+                  {profile.avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoError('');
+                        updateField('avatarUrl', '');
+                      }}
+                      className="rounded-xl px-3 py-2 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-red-600 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 text-[11px] text-[#525252]">JPG, PNG or WebP · max 10 MB</p>
               </div>
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#525252]">
-                Page photo
+                Cover photo <span className="font-normal text-slate-400">(optional)</span>
               </label>
-              <div className="flex items-center gap-4">
-                <div className="h-16 w-28 overflow-hidden rounded-lg bg-[#3d6fbf]">
-                  {(profile.coverUrl || profile.avatarUrl) && (
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex h-16 w-28 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                  {uploadingTarget === 'cover' ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-[#2563eb]" />
+                  ) : profile.coverUrl ? (
                     <img
-                      src={profile.coverUrl || profile.avatarUrl}
-                      alt=""
+                      src={profile.coverUrl}
+                      alt="Cover"
                       className="h-full w-full object-cover"
                     />
+                  ) : (
+                    <span className="text-[10px] font-medium text-slate-400">No cover</span>
                   )}
                 </div>
-                <label className="inline-flex items-center gap-2 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2 text-xs font-semibold text-[#000000] transition hover:bg-[#F5F5F5] cursor-pointer">
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload cover
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result !== 'string') return;
-                        const img = new Image();
-                        img.onload = () => {
-                          const max = 1400;
-                          const scale = Math.min(1, max / img.width);
-                          const canvas = document.createElement('canvas');
-                          canvas.width = Math.round(img.width * scale);
-                          canvas.height = Math.round(img.height * scale);
-                          const ctx = canvas.getContext('2d');
-                          if (!ctx) return;
-                          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                          updateField('coverUrl', canvas.toDataURL('image/jpeg', 0.82));
-                        };
-                        img.src = reader.result;
-                      };
-                      reader.readAsDataURL(file);
-                    }}
-                  />
-                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3.5 py-2 text-xs font-semibold text-[#000000] transition hover:bg-[#F5F5F5] cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    {profile.coverUrl ? 'Change cover' : 'Upload cover'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        handlePhotoUpload(file, 'cover');
+                      }}
+                    />
+                  </label>
+                  {profile.coverUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoError('');
+                        updateField('coverUrl', '');
+                      }}
+                      className="rounded-xl px-3 py-2 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-red-600 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
               <p className="mt-1 text-[11px] text-[#525252]">
-                This is the large photo on the left of your page.
+                Displayed as a wide banner at the top of your page (cropped to 2:1 landscape).
               </p>
             </div>
 
@@ -802,69 +900,186 @@ export function ProfileBuilder({
           </>
           )}
 
-          {/* Photo & Text Layout Picker */}
+          {/* Theme & Layout Picker */}
           {activeSection === 'theme' && (
           <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_36px_rgba(15,23,42,0.05)] sm:p-7">
             <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
-              <div>
-                <h2 className="font-display text-lg font-bold tracking-tight text-[#0f172a] mb-1">
-                  Photo &amp; Text Layout
-                </h2>
-                <p className="text-xs text-slate-500 mb-5">
-                  Choose how your photo and name appear at the top of your page.
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                  {[
-                    {
-                      id: 'split',
-                      name: 'Compact Split',
-                      desc: 'Small rounded-square photo beside your name.',
-                    },
-                    {
-                      id: 'large-circle',
-                      name: 'Large Circle',
-                      desc: 'Centered large circular avatar above your name.',
-                    },
-                    {
-                      id: 'small-circle',
-                      name: 'Small Circle',
-                      desc: 'Compact circular avatar beside your name.',
-                    },
-                    {
-                      id: 'banner',
-                      name: 'Full Banner',
-                      desc: 'Wide cover photo at the top above your bio.',
-                    },
-                  ].map((opt) => {
-                    const active = (profile.photoLayout || 'split') === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          updateField(
-                            'photoLayout',
-                            opt.id as 'split' | 'large-circle' | 'small-circle' | 'banner'
-                          )
-                        }
-                        className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
-                          active
-                            ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
-                        }`}
-                      >
-                        <span className="block text-sm font-semibold text-[#0f172a]">
-                          {opt.name}
-                        </span>
-                        <span className="mt-1 block text-xs text-slate-500">{opt.desc}</span>
-                      </button>
-                    );
-                  })}
+              <div className="space-y-6">
+                <div>
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[#0f172a] mb-1">
+                    Page Theme
+                  </h2>
+                  <p className="text-xs text-slate-500 mb-4">
+                    Choose between a light or dark look for your public page.
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {THEMES.map((id) => {
+                      const t = THEME_STYLES[id];
+                      const active = (profile.theme || 'minimal') === id;
+                      const isDark = id === 'midnight';
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => updateField('theme', id)}
+                          className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                            active
+                              ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div
+                            className={`mb-2.5 flex h-12 w-full items-center justify-between rounded-xl border px-3 ${t.bg} ${
+                              isDark ? 'border-white/10 text-white' : 'border-slate-200 text-[#0f172a]'
+                            }`}
+                          >
+                            {isDark ? (
+                              <Moon className="h-4 w-4 text-zinc-300" />
+                            ) : (
+                              <Sun className="h-4 w-4 text-amber-500" />
+                            )}
+                            <div className="flex flex-col items-end gap-1">
+                              <span
+                                className={`h-1.5 w-10 rounded-full ${
+                                  isDark ? 'bg-white/70' : 'bg-slate-800/70'
+                                }`}
+                              />
+                              <span
+                                className={`h-1.5 w-6 rounded-full ${
+                                  isDark ? 'bg-white/30' : 'bg-slate-400/50'
+                                }`}
+                              />
+                            </div>
+                          </div>
+                          <span className="block text-sm font-semibold text-[#0f172a]">
+                            {isDark ? 'Dark' : 'Light'}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-slate-500">
+                            {isDark ? 'Sleek dark surface' : 'Clean light paper'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[#0f172a] mb-1">
+                    Photo &amp; Text Layout
+                  </h2>
+                  <p className="text-xs text-slate-500 mb-4">
+                    Choose how your photo and name appear at the top of your page.
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                    {[
+                      {
+                        id: 'small-circle',
+                        name: 'Small Circle',
+                        desc: 'Compact circular avatar beside your name.',
+                      },
+                      {
+                        id: 'split',
+                        name: 'Compact Split',
+                        desc: 'Small rounded-square photo beside your name.',
+                      },
+                      {
+                        id: 'large-circle',
+                        name: 'Large Circle',
+                        desc: 'Centered large circular avatar above your name.',
+                      },
+                      {
+                        id: 'banner',
+                        name: 'Full Banner',
+                        desc: 'Wide cover photo at the top above your bio.',
+                      },
+                    ].map((opt) => {
+                      const active = (profile.photoLayout || 'small-circle') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updateField(
+                              'photoLayout',
+                              opt.id as 'split' | 'large-circle' | 'small-circle' | 'banner'
+                            )
+                          }
+                          className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
+                            active
+                              ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <span className="block text-sm font-semibold text-[#0f172a]">
+                            {opt.name}
+                          </span>
+                          <span className="mt-1 block text-xs text-slate-500">{opt.desc}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {(profile.photoLayout || 'small-circle') === 'banner' && !profile.coverUrl && (
+                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs text-sky-900">
+                      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600" />
+                      <span>
+                        Tip: Upload a landscape cover photo in <span className="font-semibold">Bio &amp; Details</span> for the sharpest Full Banner look.
+                      </span>
+                    </div>
+                  )}
+
+                  {(profile.coverUrl || (profile.photoLayout || 'small-circle') === 'banner') && (
+                    <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {profile.coverUrl && (
+                          <img
+                            src={profile.coverUrl}
+                            alt="Cover thumbnail"
+                            className="h-9 w-14 shrink-0 rounded-lg object-cover border border-slate-200"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#0f172a]">Show cover banner</p>
+                          <p className="text-[11px] text-slate-500">
+                            {profile.showCover === false
+                              ? 'Banner hidden on your page'
+                              : 'Displayed at the top of your page'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {profile.coverUrl && (
+                          <button
+                            type="button"
+                            onClick={() => onChange({ ...profile, coverUrl: '', showCover: true })}
+                            className="text-[11px] font-medium text-slate-500 hover:text-red-600 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={profile.showCover !== false}
+                          aria-label="Show cover banner"
+                          onClick={() => updateField('showCover', profile.showCover === false)}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition cursor-pointer ${
+                            profile.showCover !== false ? 'bg-[#0f172a]' : 'bg-slate-300'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition ${
+                              profile.showCover !== false ? 'translate-x-6' : 'translate-x-1'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <AboutPage profile={profile} frame />
+              <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
+                <AboutPage profile={profile} frame previewOnly />
               </div>
             </div>
 
@@ -934,11 +1149,31 @@ export function ProfileBuilder({
               </button>
             </div>
 
+            <div className="flex items-start gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-sky-900">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+              <p>
+                You can add <span className="font-semibold">multiple links of the same platform</span>{' '}
+                (like two YouTube channels) and edit each display label so visitors can tell them apart.
+              </p>
+            </div>
+
+            {saveError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                {saveError}
+              </div>
+            )}
+
             <div className="space-y-3">
-              {profile.links.map((link, idx) => (
+              {profile.links.map((link, idx) => {
+                const isDuplicate = duplicateLinkIds.has(link.id);
+                return (
                 <div
                   key={link.id}
-                  className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 space-y-2.5"
+                  className={`rounded-xl border p-3.5 space-y-2.5 ${
+                    isDuplicate
+                      ? 'border-amber-300 bg-amber-50/50'
+                      : 'border-[#E5E5E5] bg-[#FAFAFA]'
+                  }`}
                 >
                   {/* Top row: Icon + Platform + Reorder + Delete */}
                   <div className="flex items-center justify-between gap-2">
@@ -1008,9 +1243,16 @@ export function ProfileBuilder({
                     <input
                       type="text"
                       value={link.label}
-                      onChange={(e) => updateLink(link.id, { label: e.target.value })}
+                      onChange={(e) => {
+                        setSaveError('');
+                        updateLink(link.id, { label: e.target.value });
+                      }}
                       placeholder="Button label"
-                      className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-[#0f172a] outline-none focus:border-[#0f172a]"
+                      className={`w-full min-w-0 rounded-xl border bg-white px-3.5 py-2.5 text-sm font-medium text-[#0f172a] outline-none ${
+                        isDuplicate
+                          ? 'border-amber-400 focus:border-amber-500'
+                          : 'border-slate-200 focus:border-[#0f172a]'
+                      }`}
                     />
                     <input
                       type="url"
@@ -1020,8 +1262,14 @@ export function ProfileBuilder({
                       className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none focus:border-[#0f172a]"
                     />
                   </div>
+                  {isDuplicate && (
+                    <p className="text-[11px] font-medium text-amber-800">
+                      Duplicate {PLATFORM_META[link.platform].label} label — rename this so visitors can tell them apart.
+                    </p>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex justify-end pt-2">
@@ -1232,16 +1480,53 @@ export function ProfileBuilder({
                   Copy link ({profile.handle || 'you'})
                 </button>
               </div>
+
+              <div className="inline-flex items-center rounded-full border border-slate-200 bg-white p-0.5 shadow-xs">
+                {THEMES.map((id) => {
+                  const active = (profile.theme || 'minimal') === id;
+                  const isDark = id === 'midnight';
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => updateField('theme', id)}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        active
+                          ? 'bg-[#0f172a] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-[#0f172a]'
+                      }`}
+                    >
+                      {isDark ? (
+                        <Moon className="h-3 w-3" />
+                      ) : (
+                        <Sun className="h-3 w-3" />
+                      )}
+                      {isDark ? 'Dark' : 'Light'}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-              <AboutPage profile={profile} frame />
+            <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 shadow-sm">
+              <AboutPage profile={profile} frame previewOnly />
             </div>
           </div>
           </div>
         )}
       </div>
       </div>
+
+      {pendingCrop && (
+        <ImageCropModal
+          imageSrc={pendingCrop.src}
+          naturalWidth={pendingCrop.width}
+          naturalHeight={pendingCrop.height}
+          target={pendingCrop.target}
+          onCancel={() => setPendingCrop(null)}
+          onConfirm={handleConfirmCrop}
+        />
+      )}
     </div>
   );
 }

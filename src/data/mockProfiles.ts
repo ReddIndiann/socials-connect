@@ -98,6 +98,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   spotlightUrl: 'https://example.com',
   badge: 'Pro NFC',
   theme: 'minimal',
+  photoLayout: 'small-circle',
   nfcTaps: 0,
   links: [
     {
