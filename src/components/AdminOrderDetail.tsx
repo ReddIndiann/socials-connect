@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Phone,
   QrCode,
+  Trash2,
   Truck,
   User,
   Wifi,
@@ -29,6 +30,7 @@ interface AdminOrderDetailProps {
   nfcBaseUrl?: string;
   onBack: () => void;
   onUpdateStatus: (id: string, status: OrderStatus) => void;
+  onDeleteOrder?: (order: CardOrder) => void;
 }
 
 const PRODUCTION_ORIGIN = 'https://one-tap-9d82b.web.app';
@@ -91,6 +93,7 @@ export function AdminOrderDetail({
   nfcBaseUrl,
   onBack,
   onUpdateStatus,
+  onDeleteOrder,
 }: AdminOrderDetailProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -193,6 +196,16 @@ export function AdminOrderDetail({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onDeleteOrder && (
+            <button
+              type="button"
+              onClick={() => onDeleteOrder(order)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Order
+            </button>
+          )}
           {nextStatus ? (
             <button
               type="button"

@@ -32,6 +32,10 @@ function getFirebaseErrorMessage(code?: string): string {
       return 'Too many failed attempts. Please try again later.';
     case 'auth/popup-closed-by-user':
       return 'Google sign-in was cancelled.';
+    case 'auth/popup-blocked':
+    case 'auth/cancelled-popup-request':
+    case 'auth/operation-not-supported-in-this-environment':
+      return 'Google sign-in popup was blocked by this browser. Open this page in Safari or Chrome, or sign in with Email above.';
     case 'auth/account-exists-with-different-credential':
       return 'An account already exists with this email using a different sign-in method.';
     case 'auth/network-request-failed':

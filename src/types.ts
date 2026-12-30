@@ -63,7 +63,10 @@ export interface UserProfile {
   links: SocialLink[];
   nfcTaps: number;
   lastHandleChangeAt?: number;
+  previousHandles?: string[];
   redirectTo?: string;
+  ownerId?: string;
+  ownerEmail?: string;
 }
 
 export interface NfcProduct {

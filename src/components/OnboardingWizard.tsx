@@ -13,6 +13,7 @@ import {
 import { PhonePreview } from './PhonePreview';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META, SocialIcon } from './SocialIcon';
+import { isReservedHandle, normalizeAccentText } from '../utils/handles';
 
 const THEMES: ThemeId[] = ['minimal', 'midnight'];
 
@@ -96,6 +97,11 @@ export function OnboardingWizard({
       setHandleStatus('idle');
       return;
     }
+    if (isReservedHandle(h)) {
+      setHandleStatus('taken');
+      setHandleError(`"@${h}" is reserved. Please pick another handle.`);
+      return;
+    }
     let cancelled = false;
     setHandleStatus('checking');
     const t = window.setTimeout(async () => {
@@ -119,7 +125,7 @@ export function OnboardingWizard({
   }, [profile.handle, handleEditedManually]);
 
   useEffect(() => {
-    const cleanWords = (profile.displayName || '')
+    const cleanWords = normalizeAccentText(profile.displayName || '')
       .toLowerCase()
       .trim()
       .split(/[^a-z0-9]+/)
@@ -143,7 +149,7 @@ export function OnboardingWizard({
         `${joined.slice(0, 22)}2`,
         `${joined.slice(0, 21)}24`,
       ])
-    ).filter((c) => c.length >= 2);
+    ).filter((c) => c.length >= 2 && !isReservedHandle(c));
 
     let cancelled = false;
     setCheckingSuggestions(true);

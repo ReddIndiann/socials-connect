@@ -9,11 +9,12 @@ import { ElekenLanding } from './components/eleken-ui/ElekenLanding';
 import { SupportModal } from './components/SupportModal';
 import { auth, db } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDoc, getDocs, increment, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, increment, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { DEFAULT_PROFILE, NFC_PRODUCTS } from './data/mockProfiles';
 import { AppSettingsConfig, CardOrder, CardPricingConfig, NfcProduct, OrderStatus, SupportMessage, SupportMessageStatus, UserProfile } from './types';
+import { isReservedHandle } from './utils/handles';
 
-const PRIMARY_ADMIN_EMAIL = 'a@gmail.com';
+const CORE_ADMIN_EMAILS = ['a@gmail.com', 'eazzzyconnect@gmail.com'];
 const HANDLE_COOLDOWN_DAYS = 30;
 const HANDLE_COOLDOWN_MS = HANDLE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
 
@@ -36,14 +37,14 @@ const DEFAULT_APP_SETTINGS: AppSettingsConfig = {
   pausedOrdersMessage: 'We are temporarily restocking NFC cards. Please check back soon!',
   supportWhatsapp: '',
   supportEmail: '',
-  adminEmails: [PRIMARY_ADMIN_EMAIL],
+  adminEmails: [...CORE_ADMIN_EMAILS],
 };
 
 function normalizeAdminEmails(list?: string[]): string[] {
   const cleaned = (list || [])
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
-  return Array.from(new Set([PRIMARY_ADMIN_EMAIL, ...cleaned]));
+  return Array.from(new Set([...CORE_ADMIN_EMAILS, ...cleaned]));
 }
 
 function applyPricingToProducts(config: CardPricingConfig): NfcProduct[] {
@@ -93,17 +94,71 @@ function createFreshProfile(
   };
 }
 
+function parsePublicHandleFromLocation(): string | null {
+  if (typeof window === 'undefined') return null;
+  const queryHandle = new URLSearchParams(window.location.search).get('u');
+  if (queryHandle?.trim()) return queryHandle.trim().toLowerCase();
+
+  const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  if (!path || path.includes('/')) return null;
+  const slug = path.toLowerCase();
+  if (isReservedHandle(slug) || slug.includes('.')) return null;
+  return slug;
+}
+
+function serializeProfileForDirtyCheck(p: UserProfile): string {
+  const { nfcTaps: _taps, ...rest } = p;
+  void _taps;
+  return JSON.stringify({
+    ...rest,
+    links: (p.links || []).map(({ clicks: _clicks, ...l }) => {
+      void _clicks;
+      return l;
+    }),
+  });
+}
+
+async function findActiveUserProfile(
+  uid: string,
+  email?: string | null
+): Promise<UserProfile | null> {
+  const qOwner = query(collection(db, 'profiles'), where('ownerId', '==', uid));
+  const ownerSnap = await getDocs(qOwner);
+  const ownedDoc = ownerSnap.docs.find((d) => !(d.data() as UserProfile).redirectTo);
+  if (ownedDoc) {
+    return ownedDoc.data() as UserProfile;
+  }
+
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  if (normalizedEmail) {
+    const qEmail = query(collection(db, 'profiles'), where('ownerEmail', '==', normalizedEmail));
+    const emailSnap = await getDocs(qEmail);
+    const linkedDoc = emailSnap.docs.find((d) => !(d.data() as UserProfile).redirectTo);
+    if (linkedDoc) {
+      const data = linkedDoc.data() as UserProfile;
+      // Auto-bind ownerId to this user's Firebase UID so future loads are instant
+      try {
+        await updateDoc(doc(db, 'profiles', linkedDoc.id), { ownerId: uid });
+      } catch {
+        // non-fatal if rules restrict update
+      }
+      return { ...data, ownerId: uid };
+    }
+  }
+
+  return null;
+}
+
 export function App() {
-  const initialHandle =
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('u')
-      : null;
+  const [activePublicHandle, setActivePublicHandle] = useState<string | null>(() =>
+    parsePublicHandleFromLocation()
+  );
 
   const isAdminPath =
     typeof window !== 'undefined' && window.location.pathname === '/admin';
 
   const [view, setView] = useState<View>(() => {
-    if (initialHandle) return 'tap';
+    if (parsePublicHandleFromLocation()) return 'tap';
     if (isAdminPath) return 'admin';
     if (typeof window !== 'undefined') {
       if (new URLSearchParams(window.location.search).get('view') === 'eleken') {
@@ -118,6 +173,7 @@ export function App() {
     return 'landing';
   });
   const [profile, setProfile] = useState<UserProfile>(() => {
+    const initialPublic = parsePublicHandleFromLocation();
     try {
       const raw = localStorage.getItem('taplink_profile');
       const parsed = raw ? (JSON.parse(raw) as UserProfile) : null;
@@ -130,17 +186,19 @@ export function App() {
       if (parsed && !saved) {
         localStorage.removeItem('taplink_profile');
       }
-      if (initialHandle) {
-        if (saved && saved.handle === initialHandle) return saved;
-        return { ...DEFAULT_PROFILE, handle: initialHandle };
+      if (initialPublic) {
+        if (saved && saved.handle === initialPublic) return saved;
+        return { ...DEFAULT_PROFILE, handle: initialPublic };
       }
       return saved ?? DEFAULT_PROFILE;
     } catch {
-      return initialHandle ? { ...DEFAULT_PROFILE, handle: initialHandle } : DEFAULT_PROFILE;
+      return initialPublic ? { ...DEFAULT_PROFILE, handle: initialPublic } : DEFAULT_PROFILE;
     }
   });
 
-  const [loadingPublicProfile, setLoadingPublicProfile] = useState(Boolean(initialHandle));
+  const [loadingPublicProfile, setLoadingPublicProfile] = useState(
+    Boolean(parsePublicHandleFromLocation())
+  );
   const [publicProfileNotFound, setPublicProfileNotFound] = useState(false);
   const [savedHandle, setSavedHandle] = useState<string>(() => {
     try {
@@ -149,6 +207,7 @@ export function App() {
       return '';
     }
   });
+  const [lastSavedProfileJson, setLastSavedProfileJson] = useState<string | null>(null);
   const [user, setUser] = useState<AppUser | null>(null);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [authReady, setAuthReady] = useState(false);
@@ -169,9 +228,9 @@ export function App() {
     }
   }, [view]);
 
-  // Persist in-progress profile edits across refreshes (never persist demo data or ?u= public views)
+  // Persist in-progress profile edits across refreshes (never persist demo data or public tap views)
   useEffect(() => {
-    if (typeof window === 'undefined' || initialHandle || !user?.id || isDemoProfile(profile)) {
+    if (typeof window === 'undefined' || activePublicHandle || !user?.id || isDemoProfile(profile)) {
       return;
     }
     try {
@@ -180,15 +239,15 @@ export function App() {
     } catch {
       // ignore storage quota errors
     }
-  }, [profile, initialHandle, user?.id]);
+  }, [profile, activePublicHandle, user?.id]);
 
   useEffect(() => {
-    if (!initialHandle) return;
+    if (!activePublicHandle) return;
     let cancelled = false;
     setPublicProfileNotFound(false);
     const loadPublic = async () => {
       try {
-        let currentHandle = initialHandle.trim().toLowerCase();
+        let currentHandle = activePublicHandle.trim().toLowerCase();
         let found = false;
         for (let hop = 0; hop < 4; hop++) {
           const ref = doc(db, 'profiles', currentHandle);
@@ -208,7 +267,7 @@ export function App() {
           updateDoc(ref, { nfcTaps: increment(1) }).catch(() => { });
           if (
             typeof window !== 'undefined' &&
-            currentHandle !== initialHandle.trim().toLowerCase()
+            currentHandle !== activePublicHandle.trim().toLowerCase()
           ) {
             window.history.replaceState({}, '', `/?u=${currentHandle}`);
           }
@@ -227,12 +286,15 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [initialHandle]);
+  }, [activePublicHandle]);
 
   const handleSaveProfile = async (updated: UserProfile) => {
     const handle = updated.handle.trim().toLowerCase();
     if (!handle || handle.length < 2) {
       throw new Error('Handle must be at least 2 characters.');
+    }
+    if (isReservedHandle(handle)) {
+      throw new Error(`"@${handle}" is reserved. Please choose a different handle.`);
     }
 
     const previousHandle = savedHandle.trim().toLowerCase();
@@ -250,16 +312,49 @@ export function App() {
 
     const ref = doc(db, 'profiles', handle);
     const existing = await getDoc(ref);
-    if (existing.exists() && existing.data()?.ownerId && existing.data()?.ownerId !== user?.id) {
+    const existingData = existing.exists() ? (existing.data() as UserProfile) : null;
+    if (existingData?.ownerId && existingData.ownerId !== user?.id) {
       throw new Error(`Handle "@${handle}" is already taken. Please choose another.`);
     }
 
+    // Preserve live nfcTaps & link clicks from Firestore so editing never wipes tap counts
+    let liveTaps = Math.max(existingData?.nfcTaps ?? 0, updated.nfcTaps ?? 0);
+    let sourceLinksForClicks = existingData?.links || [];
+    if (isRenamingHandle && previousHandle) {
+      try {
+        const oldSnap = await getDoc(doc(db, 'profiles', previousHandle));
+        if (oldSnap.exists()) {
+          const oldData = oldSnap.data() as UserProfile;
+          liveTaps = Math.max(liveTaps, oldData.nfcTaps ?? 0);
+          if (oldData.links?.length) sourceLinksForClicks = oldData.links;
+        }
+      } catch {
+        // ignore lookup errors
+      }
+    }
+
+    const clicksById = new Map(sourceLinksForClicks.map((l) => [l.id, l.clicks ?? 0]));
+    const mergedLinks = (updated.links || []).map((l) => ({
+      ...l,
+      clicks: Math.max(l.clicks ?? 0, clicksById.get(l.id) ?? 0),
+    }));
+
+    const nextPreviousHandles = isRenamingHandle && previousHandle
+      ? Array.from(new Set([...(updated.previousHandles || []), previousHandle])).filter(
+          (h) => h !== handle
+        )
+      : updated.previousHandles;
+
     const { redirectTo: _ignoredRedirect, ...cleanUpdated } = updated;
     void _ignoredRedirect;
-    const toSave: UserProfile & { ownerId: string } = {
+    const toSave: UserProfile = {
       ...cleanUpdated,
       handle,
+      nfcTaps: liveTaps,
+      links: mergedLinks,
       ownerId: user?.id ?? '',
+      ...(user?.email ? { ownerEmail: user.email.trim().toLowerCase() } : {}),
+      ...(nextPreviousHandles?.length ? { previousHandles: nextPreviousHandles } : {}),
       ...(isRenamingHandle ? { lastHandleChangeAt: Date.now() } : {}),
     };
 
@@ -284,6 +379,7 @@ export function App() {
 
     setSavedHandle(handle);
     setProfile(toSave);
+    setLastSavedProfileJson(serializeProfileForDirtyCheck(toSave));
     try {
       localStorage.setItem('taplink_profile', JSON.stringify(toSave));
       localStorage.setItem('taplink_saved_handle', handle);
@@ -554,6 +650,23 @@ export function App() {
     }
   };
 
+  const handleDeleteOrder = async (id: string) => {
+    const next = orders.filter((o) => o.id !== id);
+    setOrders(next);
+    try {
+      localStorage.setItem('taplink_orders', JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    try {
+      await deleteDoc(doc(db, 'orders', id));
+    } catch (err: unknown) {
+      setOrdersError(
+        err instanceof Error ? err.message : 'Failed to delete order from Firestore.'
+      );
+    }
+  };
+
   // Listen to Firebase auth state on mount
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -579,16 +692,14 @@ export function App() {
           hasRealDraftForUser = false;
         }
 
-        if (!initialHandle) {
+        if (!activePublicHandle) {
           try {
-            const q = query(collection(db, 'profiles'), where('ownerId', '==', firebaseUser.uid));
-            const snap = await getDocs(q);
-            const activeDoc = snap.docs.find((d) => !(d.data() as UserProfile).redirectTo);
-            if (activeDoc) {
-              const loaded = activeDoc.data() as UserProfile;
-              setSavedHandle(loaded.handle || activeDoc.id);
+            const loaded = await findActiveUserProfile(firebaseUser.uid, firebaseUser.email);
+            if (loaded) {
+              setSavedHandle(loaded.handle);
+              setLastSavedProfileJson(serializeProfileForDirtyCheck(loaded));
               try {
-                localStorage.setItem('taplink_saved_handle', loaded.handle || activeDoc.id);
+                localStorage.setItem('taplink_saved_handle', loaded.handle);
               } catch {
                 // ignore storage quota errors
               }
@@ -603,6 +714,7 @@ export function App() {
               }
             } else if (!hasRealDraftForUser) {
               setSavedHandle('');
+              setLastSavedProfileJson(null);
               localStorage.removeItem('taplink_saved_handle');
               const fresh = createFreshProfile(
                 firebaseUser.displayName ?? '',
@@ -633,22 +745,20 @@ export function App() {
       setAuthReady(true);
     });
     return () => unsub();
-  }, [initialHandle]);
+  }, [activePublicHandle]);
 
   const handleAuth = async (u: AppUser) => {
     setUser(u);
     localStorage.setItem('taplink_profile_owner', u.id);
     try {
-      const q = query(collection(db, 'profiles'), where('ownerId', '==', u.id));
-      const snap = await getDocs(q);
-      const activeDoc = snap.docs.find((d) => !(d.data() as UserProfile).redirectTo);
-      if (activeDoc) {
-        const saved = activeDoc.data() as UserProfile;
-        setSavedHandle(saved.handle || activeDoc.id);
+      const saved = await findActiveUserProfile(u.id, u.email);
+      if (saved) {
+        setSavedHandle(saved.handle);
         setProfile(saved);
+        setLastSavedProfileJson(serializeProfileForDirtyCheck(saved));
         try {
           localStorage.setItem('taplink_profile', JSON.stringify(saved));
-          localStorage.setItem('taplink_saved_handle', saved.handle || activeDoc.id);
+          localStorage.setItem('taplink_saved_handle', saved.handle);
         } catch {
           // ignore storage quota errors
         }
@@ -660,6 +770,7 @@ export function App() {
       // Fall through to onboarding if lookup fails
     }
     setSavedHandle('');
+    setLastSavedProfileJson(null);
     localStorage.removeItem('taplink_saved_handle');
     const freshProfile = createFreshProfile(u.displayName || '', appSettingsRef.current);
     setProfile(freshProfile);
@@ -686,6 +797,7 @@ export function App() {
       window.history.replaceState({}, '', '/');
     }
     setSavedHandle('');
+    setLastSavedProfileJson(null);
     setOrders([]);
     setProfile(DEFAULT_PROFILE);
     setUser(null);
@@ -713,8 +825,12 @@ export function App() {
     }, 60);
   };
 
-  const isStandaloneTap = Boolean(initialHandle) && view === 'tap';
+  const isStandaloneTap = Boolean(activePublicHandle) && view === 'tap';
   const isAdminShell = view === 'admin' && isCurrentUserAdmin;
+  const hasUnsavedChanges =
+    Boolean(user) &&
+    lastSavedProfileJson !== null &&
+    serializeProfileForDirtyCheck(profile) !== lastSavedProfileJson;
 
   // While Firebase auth state or public profile is still loading
   if (!authReady || loadingPublicProfile) {
@@ -780,6 +896,7 @@ export function App() {
             <ProfileBuilder
               profile={profile}
               savedHandle={savedHandle}
+              hasUnsavedChanges={hasUnsavedChanges}
               products={nfcProducts}
               disabledProductIds={pricingConfig.disabledIds || []}
               deliveryNote={pricingConfig.deliveryNote}
@@ -812,6 +929,7 @@ export function App() {
               onSavePricing={handleSavePricing}
               onSaveAppSettings={handleSaveAppSettings}
               onUpdateStatus={handleUpdateOrderStatus}
+              onDeleteOrder={handleDeleteOrder}
               onBackToSite={() => {
                 if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
                   window.history.replaceState({}, '', '/');
@@ -885,12 +1003,12 @@ export function App() {
                   EC
                 </div>
                 <h1 className="font-display text-2xl font-bold tracking-tight text-[#0f172a]">
-                  @{initialHandle} isn&apos;t claimed yet
+                  @{activePublicHandle} isn&apos;t claimed yet
                 </h1>
                 <p className="mt-2 text-sm text-[#5c6778]">
                   We couldn&apos;t find a page for{' '}
                   <span className="font-mono-tech font-semibold text-[#0f172a]">
-                    eazzzyconnect.io/{initialHandle}
+                    eazzzyconnect.io/{activePublicHandle}
                   </span>
                   . Want this handle for yourself?
                 </p>
@@ -901,12 +1019,13 @@ export function App() {
                       if (typeof window !== 'undefined') {
                         window.history.replaceState({}, '', '/');
                       }
+                      setActivePublicHandle(null);
                       setPublicProfileNotFound(false);
                       openBuilder();
                     }}
                     className="rounded-xl bg-[#0f172a] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e293b] cursor-pointer"
                   >
-                    Claim @{initialHandle}
+                    Claim @{activePublicHandle}
                   </button>
                   <button
                     type="button"
@@ -914,6 +1033,7 @@ export function App() {
                       if (typeof window !== 'undefined') {
                         window.history.replaceState({}, '', '/');
                       }
+                      setActivePublicHandle(null);
                       setPublicProfileNotFound(false);
                       setView('landing');
                     }}

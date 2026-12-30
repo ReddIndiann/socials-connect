@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { doc, setDoc, updateDoc } from 'firebase/firestore';
 import { ArrowLeft, Check, ExternalLink, Send, User, UserPlus, Wifi, X } from 'lucide-react';
 import { db } from '../firebase';
@@ -13,6 +13,20 @@ interface PublicProfileViewProps {
   standalone?: boolean;
   onBackToBuilder: () => void;
 }
+
+const HANDLE_URL_PREFIX: Partial<Record<SocialPlatform, string>> = {
+  instagram: 'https://instagram.com/',
+  tiktok: 'https://tiktok.com/@',
+  x: 'https://x.com/',
+  youtube: 'https://youtube.com/@',
+  snapchat: 'https://snapchat.com/add/',
+  telegram: 'https://t.me/',
+  github: 'https://github.com/',
+  behance: 'https://behance.net/',
+  dribbble: 'https://dribbble.com/',
+  linkedin: 'https://linkedin.com/in/',
+  facebook: 'https://facebook.com/',
+};
 
 export function normalizeLinkHref(platform: SocialPlatform | 'spotlight', rawUrl?: string): string {
   const value = (rawUrl || '').trim();
@@ -34,7 +48,17 @@ export function normalizeLinkHref(platform: SocialPlatform | 'spotlight', rawUrl
   }
 
   if (/^(https?:|mailto:|tel:)/i.test(value)) return value;
-  return `https://${value}`;
+
+  // Auto-expand "@username" (or plain username without dots/slashes) for supported social platforms
+  if (platform !== 'spotlight') {
+    const prefix = HANDLE_URL_PREFIX[platform];
+    if (prefix && (value.startsWith('@') || (!value.includes('.') && !value.includes('/')))) {
+      const cleanHandle = value.replace(/^@+/, '').replace(/\s+/g, '');
+      if (cleanHandle) return `${prefix}${cleanHandle}`;
+    }
+  }
+
+  return `https://${value.replace(/\s+/g, '')}`;
 }
 
 function escapeVCard(text: string): string {
@@ -129,6 +153,7 @@ export function AboutPage({
   const [sendingContact, setSendingContact] = useState(false);
   const [contactSent, setContactSent] = useState(false);
   const [contactError, setContactError] = useState('');
+  const clickOffsetsRef = useRef<Record<string, number>>({});
 
   const showCoverBanner = profile.showCover !== false;
   const cover = showCoverBanner ? profile.coverUrl : undefined;
@@ -147,9 +172,11 @@ export function AboutPage({
 
   const handleTrackLinkClick = (linkId: string) => {
     if (previewOnly || !profile.handle) return;
-    const updatedLinks = profile.links.map((l) =>
-      l.id === linkId ? { ...l, clicks: (l.clicks ?? 0) + 1 } : l
-    );
+    clickOffsetsRef.current[linkId] = (clickOffsetsRef.current[linkId] || 0) + 1;
+    const updatedLinks = profile.links.map((l) => ({
+      ...l,
+      clicks: (l.clicks ?? 0) + (clickOffsetsRef.current[l.id] || 0),
+    }));
     updateDoc(doc(db, 'profiles', profile.handle.toLowerCase()), {
       links: updatedLinks,
     }).catch(() => {
@@ -359,8 +386,8 @@ export function AboutPage({
         </div>
 
         <div className={`mt-6 max-w-md space-y-4 text-[15px] leading-relaxed ${theme.muted}`}>
-          {paragraphs.map((text) => (
-            <p key={text}>{text}</p>
+          {paragraphs.map((text, idx) => (
+            <p key={`${idx}-${text}`}>{text}</p>
           ))}
         </div>
 

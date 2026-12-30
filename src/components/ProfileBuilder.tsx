@@ -13,10 +13,12 @@ import {
 } from './ImageCropModal';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META, SocialIcon } from './SocialIcon';
+import { isReservedHandle, normalizeAccentText } from '../utils/handles';
 
 interface ProfileBuilderProps {
   profile: UserProfile;
   savedHandle?: string;
+  hasUnsavedChanges?: boolean;
   products?: NfcProduct[];
   disabledProductIds?: string[];
   deliveryNote?: string;
@@ -54,6 +56,7 @@ function getDuplicateLinkIds(links: SocialLink[]): Set<string> {
 export function ProfileBuilder({
   profile,
   savedHandle = '',
+  hasUnsavedChanges = false,
   products = NFC_PRODUCTS,
   disabledProductIds = [],
   deliveryNote,
@@ -104,7 +107,7 @@ export function ProfileBuilder({
   const [suggestedHandles, setSuggestedHandles] = useState<string[]>([]);
 
   useEffect(() => {
-    const raw = (profile.displayName || '').trim().toLowerCase();
+    const raw = normalizeAccentText(profile.displayName || '').trim().toLowerCase();
     if (!raw || raw.length < 2) {
       setSuggestedHandles([]);
       return;
@@ -121,7 +124,7 @@ export function ProfileBuilder({
     const underscored = parts.join('_');
     const candidates = Array.from(
       new Set([joined, dashed, underscored, `${joined}1`, `${joined}24`])
-    ).filter((c) => c.length >= 2 && c !== profile.handle);
+    ).filter((c) => c.length >= 2 && c !== profile.handle && !isReservedHandle(c));
 
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -178,25 +181,52 @@ export function ProfileBuilder({
   const [visitorContacts, setVisitorContacts] = useState<VisitorContact[]>([]);
 
   // Real-time subscription to contacts left by visitors via "Share your contact"
+  // Includes previousHandles so contacts gathered before a handle rename stay visible
+  const previousHandlesKey = (profile.previousHandles || []).join(',');
   useEffect(() => {
-    const handle = (savedHandle || profile.handle || '').trim().toLowerCase();
-    if (!user || !handle) {
+    const handles = Array.from(
+      new Set(
+        [
+          (savedHandle || profile.handle || '').trim().toLowerCase(),
+          ...(profile.previousHandles || []).map((h) => h.trim().toLowerCase()),
+        ].filter(Boolean)
+      )
+    );
+    if (!user || handles.length === 0) {
       setVisitorContacts([]);
       return;
     }
-    const unsub = onSnapshot(
-      collection(db, 'profiles', handle, 'contacts'),
-      (snap) => {
-        const list = snap.docs.map((d) => d.data() as VisitorContact);
-        list.sort((a, b) => Number(b.id) - Number(a.id));
-        setVisitorContacts(list);
-      },
-      () => {
-        // ignore if Firestore rules restrict contacts subcollection
-      }
+
+    const bySource = new Map<string, VisitorContact[]>();
+    const syncContacts = () => {
+      const merged = new Map<string, VisitorContact>();
+      bySource.forEach((items) => {
+        items.forEach((c) => merged.set(c.id, c));
+      });
+      const sorted = Array.from(merged.values()).sort((a, b) => Number(b.id) - Number(a.id));
+      setVisitorContacts(sorted);
+    };
+
+    const unsubs = handles.map((h) =>
+      onSnapshot(
+        collection(db, 'profiles', h, 'contacts'),
+        (snap) => {
+          bySource.set(
+            h,
+            snap.docs.map((d) => d.data() as VisitorContact)
+          );
+          syncContacts();
+        },
+        () => {
+          // ignore if rules restrict contacts subcollection
+        }
+      )
     );
-    return () => unsub();
-  }, [user, savedHandle, profile.handle]);
+
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [user, savedHandle, profile.handle, previousHandlesKey]);
 
   const downloadVisitorVCard = (c: VisitorContact) => {
     const lines = [
@@ -508,6 +538,27 @@ export function ProfileBuilder({
             </span>
           )}
         </div>
+
+        {/* Unsaved Changes Banner */}
+        {hasUnsavedChanges && (
+          <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-xs font-medium text-amber-950">
+              <Info className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                You have unsaved changes — click <span className="font-semibold">Save Changes</span> to update your live NFC page.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0f172a] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1e293b] disabled:opacity-60 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {saving ? 'Saving…' : 'Save Changes'}
+            </button>
+          </div>
+        )}
 
         {/* Mobile Edit / Preview Switcher */}
         <div className="mb-6 grid grid-cols-2 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm lg:hidden">
@@ -2063,14 +2114,20 @@ export function ProfileBuilder({
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        const url = `${window.location.origin}/?u=${profile.handle || 'kwamemensah'}`;
-                        navigator.clipboard?.writeText(url);
-                      }}
+                      onClick={handleCopyUrl}
                       className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
-                      <Copy className="h-3 w-3" />
-                      Copy link ({profile.handle || 'you'})
+                      {copied ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy link ({profile.handle || 'you'})
+                        </>
+                      )}
                     </button>
                   </div>
 
