@@ -1,35 +1,105 @@
-import { ArrowLeft, ExternalLink, User, Wifi } from 'lucide-react';
+import { useState } from 'react';
+import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { ArrowLeft, Check, ExternalLink, Send, User, UserPlus, Wifi, X } from 'lucide-react';
+import { db } from '../firebase';
 import { THEME_STYLES } from '../data/mockProfiles';
-import { UserProfile } from '../types';
+import { SocialPlatform, UserProfile, VisitorContact } from '../types';
 import { getInitials } from './ImageCropModal';
 import { SocialIcon } from './SocialIcon';
 
 interface PublicProfileViewProps {
   profile: UserProfile;
+  nfcBaseUrl?: string;
   standalone?: boolean;
   onBackToBuilder: () => void;
 }
 
-function saveContact(profile: UserProfile) {
-  const phoneList =
-    profile.phones && profile.phones.length > 0
-      ? profile.phones.filter((p) => p.trim())
-      : profile.phone
-        ? [profile.phone]
-        : [];
+export function normalizeLinkHref(platform: SocialPlatform | 'spotlight', rawUrl?: string): string {
+  const value = (rawUrl || '').trim();
+  if (!value) return '';
+
+  if (platform === 'email') {
+    return value.toLowerCase().startsWith('mailto:') ? value : `mailto:${value}`;
+  }
+  if (platform === 'phone') {
+    return value.toLowerCase().startsWith('tel:')
+      ? value
+      : `tel:${value.replace(/[^\d+]/g, '') || value}`;
+  }
+  if (platform === 'whatsapp') {
+    if (/^https?:\/\//i.test(value)) return value;
+    const digits = value.replace(/[^\d]/g, '');
+    if (digits.length >= 7) return `https://wa.me/${digits}`;
+    return `https://${value}`;
+  }
+
+  if (/^(https?:|mailto:|tel:)/i.test(value)) return value;
+  return `https://${value}`;
+}
+
+function escapeVCard(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
+}
+
+function saveContact(profile: UserProfile, nfcBaseUrl?: string) {
+  const base = (nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '');
+  const displayName = (profile.displayName || 'eazzzyconnect User').trim();
+  const nameParts = displayName.split(/\s+/).filter(Boolean);
+  const firstName = nameParts[0] || displayName;
+  const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
+
+  // Combine dedicated phone fields + any phone social links
+  const linkPhones = profile.links
+    .filter((l) => l.platform === 'phone' && l.url?.trim())
+    .map((l) => l.url.replace(/^tel:/i, '').trim());
+
+  const phoneSet = new Set<string>(
+    [
+      ...(profile.phones && profile.phones.length > 0
+        ? profile.phones
+        : profile.phone
+          ? [profile.phone]
+          : []),
+      ...linkPhones,
+    ]
+      .map((p) => p.trim())
+      .filter(Boolean)
+  );
+
+  // Combine dedicated email + any email social links
+  const linkEmails = profile.links
+    .filter((l) => l.platform === 'email' && l.url?.trim())
+    .map((l) => l.url.replace(/^mailto:/i, '').trim());
+
+  const emailSet = new Set<string>(
+    [profile.email || '', ...linkEmails].map((e) => e.trim()).filter(Boolean)
+  );
+
+  // Embed base64 JPEG photo if available
+  const avatarMatch = profile.avatarUrl?.match(/^data:image\/(jpeg|jpg|png);base64,(.+)$/i);
+  const photoLine = avatarMatch
+    ? `PHOTO;ENCODING=b;TYPE=${avatarMatch[1].toUpperCase() === 'PNG' ? 'PNG' : 'JPEG'}:${avatarMatch[2]}`
+    : '';
 
   const lines = [
     'BEGIN:VCARD',
     'VERSION:3.0',
-    `FN:${profile.displayName || 'eazzzyconnect User'}`,
-    profile.email ? `EMAIL:${profile.email.trim()}` : '',
-    ...phoneList.map((p) => `TEL;TYPE=CELL:${p.trim()}`),
-    profile.bio ? `NOTE:${profile.bio.replace(/\n/g, ' ')}` : '',
-    `URL:https://one-tap-9d82b.web.app/?u=${profile.handle}`,
+    `N:${escapeVCard(lastName)};${escapeVCard(firstName)};;;`,
+    `FN:${escapeVCard(displayName)}`,
+    profile.headline ? `TITLE:${escapeVCard(profile.headline.trim())}` : '',
+    profile.location ? `ADR;TYPE=WORK:;;;${escapeVCard(profile.location.trim())};;;` : '',
+    ...Array.from(emailSet).map((e) => `EMAIL;TYPE=INTERNET:${e}`),
+    ...Array.from(phoneSet).map((p) => `TEL;TYPE=CELL:${p}`),
+    photoLine,
+    profile.bio ? `NOTE:${escapeVCard(profile.bio.trim())}` : '',
+    profile.handle ? `URL:${base}/?u=${profile.handle}` : '',
+    profile.spotlightUrl
+      ? `URL:${normalizeLinkHref('spotlight', profile.spotlightUrl)}`
+      : '',
     'END:VCARD',
   ].filter(Boolean);
 
-  const blob = new Blob([lines.join('\n')], { type: 'text/vcard;charset=utf-8' });
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/vcard;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -42,19 +112,30 @@ function saveContact(profile: UserProfile) {
 
 export function AboutPage({
   profile,
+  nfcBaseUrl,
   frame = false,
   previewOnly = false,
 }: {
   profile: UserProfile;
+  nfcBaseUrl?: string;
   frame?: boolean;
   previewOnly?: boolean;
 }) {
+  const [contactModalOpen, setContactModalOpen] = useState(false);
+  const [visitorName, setVisitorName] = useState('');
+  const [visitorPhone, setVisitorPhone] = useState('');
+  const [visitorEmail, setVisitorEmail] = useState('');
+  const [visitorNote, setVisitorNote] = useState('');
+  const [sendingContact, setSendingContact] = useState(false);
+  const [contactSent, setContactSent] = useState(false);
+  const [contactError, setContactError] = useState('');
+
   const showCoverBanner = profile.showCover !== false;
   const cover = showCoverBanner ? profile.coverUrl : undefined;
   const avatar = profile.avatarUrl || cover;
   const layout = profile.photoLayout || 'small-circle';
   const paragraphs = (profile.bio || '').split(/\n+/).filter(Boolean);
-  const ctaHref = profile.spotlightUrl;
+  const ctaHref = normalizeLinkHref('spotlight', profile.spotlightUrl);
   const ctaLabel = profile.spotlightLabel || 'Visit my website';
   const theme = THEME_STYLES[profile.theme || 'minimal'] || THEME_STYLES.minimal;
   const isDark = profile.theme === 'midnight';
@@ -63,6 +144,48 @@ export function AboutPage({
   const avatarFallbackBg = isDark
     ? 'bg-zinc-800 text-zinc-200 border border-white/10'
     : 'bg-[#e2eaf4] text-[#1e3a5f] border border-[#cbd7e8]';
+
+  const handleTrackLinkClick = (linkId: string) => {
+    if (previewOnly || !profile.handle) return;
+    const updatedLinks = profile.links.map((l) =>
+      l.id === linkId ? { ...l, clicks: (l.clicks ?? 0) + 1 } : l
+    );
+    updateDoc(doc(db, 'profiles', profile.handle.toLowerCase()), {
+      links: updatedLinks,
+    }).catch(() => {
+      // ignore if Firestore rules restrict public link click writes
+    });
+  };
+
+  const handleLeaveContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!visitorName.trim() || !visitorPhone.trim() || !profile.handle) return;
+    setContactError('');
+    setSendingContact(true);
+    try {
+      const entry: VisitorContact = {
+        id: Date.now().toString(),
+        name: visitorName.trim(),
+        phone: visitorPhone.trim(),
+        ...(visitorEmail.trim() ? { email: visitorEmail.trim() } : {}),
+        ...(visitorNote.trim() ? { note: visitorNote.trim() } : {}),
+        createdAt: new Date().toLocaleDateString(),
+      };
+      await setDoc(
+        doc(db, 'profiles', profile.handle.toLowerCase(), 'contacts', entry.id),
+        entry
+      );
+      setContactSent(true);
+      setVisitorName('');
+      setVisitorPhone('');
+      setVisitorEmail('');
+      setVisitorNote('');
+    } catch {
+      setContactError('Could not share your contact right now. Please try again.');
+    } finally {
+      setSendingContact(false);
+    }
+  };
 
   return (
     <div
@@ -202,9 +325,9 @@ export function AboutPage({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (!previewOnly) saveContact(profile);
+                if (!previewOnly) saveContact(profile, nfcBaseUrl);
               }}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition cursor-pointer ${theme.button}`}
+              className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition active:scale-[0.98] cursor-pointer ${theme.button}`}
             >
               Save my contact
             </button>
@@ -212,12 +335,27 @@ export function AboutPage({
               <a
                 href={previewOnly ? undefined : `mailto:${profile.email}`}
                 onClick={previewOnly ? (e) => e.preventDefault() : undefined}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition cursor-pointer ${theme.button}`}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition active:scale-[0.98] cursor-pointer ${theme.button}`}
               >
                 Send me an email
               </a>
             )}
           </div>
+          {profile.allowContactBack && (
+            <button
+              type="button"
+              onClick={() => {
+                if (previewOnly) return;
+                setContactSent(false);
+                setContactError('');
+                setContactModalOpen(true);
+              }}
+              className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition active:scale-[0.98] cursor-pointer ${theme.button}`}
+            >
+              <UserPlus className="h-4 w-4" />
+              Share your contact with {profile.displayName?.split(' ')[0] || 'me'}
+            </button>
+          )}
         </div>
 
         <div className={`mt-6 max-w-md space-y-4 text-[15px] leading-relaxed ${theme.muted}`}>
@@ -242,17 +380,23 @@ export function AboutPage({
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2.5">
               {profile.links.map((link) => {
-                const hasUrl = Boolean(link.url?.trim());
+                const href = normalizeLinkHref(link.platform, link.url);
+                const hasUrl = Boolean(href);
                 const disableNav = previewOnly || !hasUrl;
+                const isDirectProtocol = href.startsWith('mailto:') || href.startsWith('tel:');
                 return (
                   <a
                     key={link.id}
-                    href={disableNav ? undefined : link.url}
-                    target={disableNav ? undefined : '_blank'}
-                    rel={disableNav ? undefined : 'noreferrer'}
-                    onClick={disableNav ? (e) => e.preventDefault() : undefined}
+                    href={disableNav ? undefined : href}
+                    target={disableNav || isDirectProtocol ? undefined : '_blank'}
+                    rel={disableNav || isDirectProtocol ? undefined : 'noreferrer'}
+                    onClick={
+                      disableNav
+                        ? (e) => e.preventDefault()
+                        : () => handleTrackLinkClick(link.id)
+                    }
                     title={link.label}
-                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition active:scale-[0.98] ${
                       disableNav ? 'cursor-default' : 'cursor-pointer'
                     } ${theme.button}`}
                   >
@@ -264,20 +408,131 @@ export function AboutPage({
             </div>
           </div>
         )}
-
-
       </div>
+
+      {/* Visitor Contact Exchange Modal */}
+      {contactModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Share your contact"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 text-left text-[#0f172a] shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#0f172a]">
+                  Share your contact
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Leave your details for {profile.displayName || `@${profile.handle}`}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setContactModalOpen(false)}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {contactSent ? (
+              <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">
+                <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white">
+                  <Check className="h-5 w-5" />
+                </span>
+                <p className="text-sm font-bold text-emerald-950">Contact shared!</p>
+                <p className="text-xs text-emerald-800">
+                  {profile.displayName || 'The owner'} now has your contact details in their dashboard.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setContactModalOpen(false)}
+                  className="mt-2 rounded-xl bg-[#0f172a] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e293b] cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleLeaveContact} className="mt-5 space-y-3">
+                {contactError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                    {contactError}
+                  </div>
+                )}
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">Your Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={visitorName}
+                    onChange={(e) => setVisitorName(e.target.value)}
+                    placeholder="Ama Serwaa"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-[#0f172a] outline-none focus:border-[#0f172a] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">Phone Number *</label>
+                  <input
+                    type="tel"
+                    required
+                    value={visitorPhone}
+                    onChange={(e) => setVisitorPhone(e.target.value)}
+                    placeholder="+233 24 000 0000"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-[#0f172a] outline-none focus:border-[#0f172a] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Email <span className="text-slate-400">(optional)</span>
+                  </label>
+                  <input
+                    type="email"
+                    value={visitorEmail}
+                    onChange={(e) => setVisitorEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-[#0f172a] outline-none focus:border-[#0f172a] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Quick note <span className="text-slate-400">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={visitorNote}
+                    onChange={(e) => setVisitorNote(e.target.value)}
+                    placeholder="Met at the conference!"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-[#0f172a] outline-none focus:border-[#0f172a] focus:bg-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={sendingContact}
+                  className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f172a] py-3 text-sm font-semibold text-white transition hover:bg-[#1e293b] disabled:opacity-60 cursor-pointer"
+                >
+                  <Send className="h-4 w-4" />
+                  {sendingContact ? 'Sharing…' : 'Share Contact'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 export function PublicProfileView({
   profile,
+  nfcBaseUrl,
   standalone = false,
   onBackToBuilder,
 }: PublicProfileViewProps) {
   if (standalone) {
-    return <AboutPage profile={profile} />;
+    return <AboutPage profile={profile} nfcBaseUrl={nfcBaseUrl} />;
   }
 
   return (
@@ -300,7 +555,7 @@ export function PublicProfileView({
       </div>
       <div className="mx-auto max-w-6xl overflow-hidden px-4 pb-10 sm:px-6">
         <div className="overflow-hidden rounded-xl shadow-sm">
-          <AboutPage profile={profile} frame />
+          <AboutPage profile={profile} nfcBaseUrl={nfcBaseUrl} frame />
         </div>
       </div>
     </div>

@@ -62,6 +62,8 @@ export interface UserProfile {
   photoLayout?: 'split' | 'large-circle' | 'small-circle' | 'banner';
   links: SocialLink[];
   nfcTaps: number;
+  lastHandleChangeAt?: number;
+  redirectTo?: string;
 }
 
 export interface NfcProduct {
@@ -74,15 +76,57 @@ export interface NfcProduct {
   gradient: string;
 }
 
+export interface CardPricingConfig {
+  currency: string;
+  prices: Record<string, string>;
+  disabledIds?: string[];
+  deliveryNote?: string;
+}
+
+export interface AppSettingsConfig {
+  nfcBaseUrl: string;
+  defaultTheme: ThemeId;
+  defaultPhotoLayout: 'small-circle' | 'split' | 'large-circle' | 'banner';
+  acceptingOrders: boolean;
+  pausedOrdersMessage: string;
+  supportWhatsapp: string;
+  supportEmail: string;
+  adminEmails: string[];
+}
+
+export type SupportMessageStatus = 'open' | 'resolved';
+
+export interface SupportMessage {
+  id: string;
+  name: string;
+  email: string;
+  handle?: string;
+  topic: string;
+  message: string;
+  status: SupportMessageStatus;
+  createdAt: string;
+}
+
+export interface VisitorContact {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  note?: string;
+  createdAt: string;
+}
+
 export type OrderStatus = 'pending' | 'programmed' | 'shipped';
 
 export interface CardOrder {
   id: string;
+  ownerId?: string;
   handle: string;
   displayName: string;
   profileUrl: string;
   cardId: string;
   cardName: string;
+  logoUrl?: string;
   shippingName: string;
   phone: string;
   shippingAddress: string;

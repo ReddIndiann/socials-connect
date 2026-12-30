@@ -29,22 +29,6 @@ const features = [
   },
 ];
 
-const plans = [
-  {
-    name: 'Free',
-    price: '$0',
-    note: 'Your personal page',
-    items: ['Public page', 'Links and bio', 'QR code'],
-  },
-  {
-    name: 'NFC Card',
-    price: 'From GH₵ 150',
-    note: 'A card that opens your page',
-    items: ['Everything in Free', 'Programmed NFC card', 'Ships to you'],
-    popular: true,
-  },
-];
-
 const TRUST_AVATARS = [
   'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=120&q=80',
   'https://images.unsplash.com/photo-1506277886164-e25aa3f4ef7f?auto=format&fit=crop&w=120&q=80',

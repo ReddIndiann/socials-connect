@@ -1,38 +1,59 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Check,
   Copy,
+  CreditCard,
   ExternalLink,
+  Image as ImageIcon,
+  LifeBuoy,
   LogOut,
+  Mail,
+  MapPin,
   Package,
+  Phone,
   Plus,
   Save,
+  Search,
   Settings,
   Trash2,
-  Truck,
   Upload,
   UserPlus,
   Users,
   Wifi,
+  X,
 } from 'lucide-react';
 import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { DEFAULT_PROFILE, THEME_STYLES } from '../data/mockProfiles';
+import { DEFAULT_PROFILE, NFC_PRODUCTS } from '../data/mockProfiles';
 import {
+  AppSettingsConfig,
   CardOrder,
+  CardPricingConfig,
   OrderStatus,
   SocialLink,
   SocialPlatform,
+  SupportMessage,
+  SupportMessageStatus,
   ThemeId,
   UserProfile,
 } from '../types';
-import { PhonePreview } from './PhonePreview';
+import { AdminOrderDetail } from './AdminOrderDetail';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META } from './SocialIcon';
 
 interface AdminOrdersProps {
   orders: CardOrder[];
+  ordersLoading?: boolean;
+  ordersError?: string;
+  supportMessages?: SupportMessage[];
+  onUpdateSupportStatus?: (id: string, status: SupportMessageStatus) => void;
+  pricingConfig: CardPricingConfig;
+  appSettings: AppSettingsConfig;
+  onSavePricing: (config: CardPricingConfig) => Promise<void>;
+  onSaveAppSettings: (settings: AppSettingsConfig) => Promise<void>;
   onUpdateStatus: (id: string, status: OrderStatus) => void;
   onBackToSite: () => void;
   onLogout: () => void;
@@ -44,14 +65,47 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
   shipped: 'bg-emerald-50 text-emerald-800 border-emerald-200',
 };
 
+const STATUS_CONFIRM_NOTE: Record<OrderStatus, string> = {
+  pending: 'Move this order back to Pending (awaiting NFC programming)?',
+  programmed: 'Confirm the NFC link has been written and the card artwork is ready?',
+  shipped: 'Confirm this card has been dispatched for pay-on-delivery?',
+};
+
 export function AdminOrders({
   orders,
+  ordersLoading = false,
+  ordersError = '',
+  supportMessages = [],
+  onUpdateSupportStatus,
+  pricingConfig,
+  appSettings,
+  onSavePricing,
+  onSaveAppSettings,
   onUpdateStatus,
   onBackToSite,
   onLogout,
 }: AdminOrdersProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<'orders' | 'users' | 'create' | 'settings'>('orders');
+  const [tab, setTab] = useState<'orders' | 'support' | 'users' | 'create' | 'settings'>('orders');
+  const [supportFilter, setSupportFilter] = useState<'all' | SupportMessageStatus>('all');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    order: CardOrder;
+    nextStatus: OrderStatus;
+  } | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
+
+  const requestStatusChange = (order: CardOrder, nextStatus: OrderStatus) => {
+    if (order.status === nextStatus) return;
+    setPendingStatusChange({ order, nextStatus });
+  };
+
+  const confirmStatusChange = () => {
+    if (!pendingStatusChange) return;
+    onUpdateStatus(pendingStatusChange.order.id, pendingStatusChange.nextStatus);
+    setPendingStatusChange(null);
+  };
+  const [orderSearch, setOrderSearch] = useState('');
   const [allProfiles, setAllProfiles] = useState<UserProfile[]>([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
@@ -62,41 +116,108 @@ export function AdminOrders({
     setProfilesError('');
     getDocs(collection(db, 'profiles'))
       .then((snap) => {
-        setAllProfiles(snap.docs.map((d) => d.data() as UserProfile));
+        setAllProfiles(
+          snap.docs
+            .map((d) => d.data() as UserProfile)
+            .filter((p) => !p.redirectTo && Boolean(p.handle))
+        );
       })
       .catch((err: unknown) => {
         setProfilesError(err instanceof Error ? err.message : 'Failed to load profiles.');
       })
       .finally(() => setLoadingProfiles(false));
   }, [tab]);
-  const [baseUrl, setBaseUrl] = useState(
-    typeof window !== 'undefined' ? window.location.origin : 'https://one-tap-9d82b.web.app'
+  const [priceCurrency, setPriceCurrency] = useState(pricingConfig.currency || 'GH₵');
+  const [priceMap, setPriceMap] = useState<Record<string, string>>(pricingConfig.prices);
+  const [disabledIds, setDisabledIds] = useState<string[]>(pricingConfig.disabledIds || []);
+  const [deliveryNote, setDeliveryNote] = useState(
+    pricingConfig.deliveryNote || 'No payment needed now — our team will confirm and you pay on delivery.'
   );
-  const [defaultTheme, setDefaultTheme] = useState<ThemeId>('minimal');
-  const [customHex, setCustomHex] = useState('#021849');
-  const [customColors, setCustomColors] = useState<string[]>(() => {
+  const [savingPricing, setSavingPricing] = useState(false);
+  const [pricingSaved, setPricingSaved] = useState(false);
+  const [pricingError, setPricingError] = useState('');
+
+  const [settingsDraft, setSettingsDraft] = useState<AppSettingsConfig>(appSettings);
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
+
+  useEffect(() => {
+    setPriceCurrency(pricingConfig.currency || 'GH₵');
+    setPriceMap(pricingConfig.prices);
+    setDisabledIds(pricingConfig.disabledIds || []);
+    setDeliveryNote(
+      pricingConfig.deliveryNote || 'No payment needed now — our team will confirm and you pay on delivery.'
+    );
+  }, [pricingConfig]);
+
+  useEffect(() => {
+    setSettingsDraft(appSettings);
+  }, [appSettings]);
+
+  const toggleProductStock = (productId: string) => {
+    setDisabledIds((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+    );
+  };
+
+  const handleSaveCardPricing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPricingError('');
+    setSavingPricing(true);
     try {
-      const saved = localStorage.getItem('eazzzy_custom_colors');
-      return saved ? JSON.parse(saved) : ['#021849', '#60A5FA', '#000000', '#FAFAFA', '#6366F1', '#EC4899', '#F59E0B', '#0EA5E9'];
-    } catch {
-      return ['#021849', '#60A5FA', '#000000', '#FAFAFA', '#6366F1', '#EC4899', '#F59E0B', '#0EA5E9'];
+      await onSavePricing({
+        currency: priceCurrency.trim() || 'GH₵',
+        prices: priceMap,
+        disabledIds,
+        deliveryNote: deliveryNote.trim(),
+      });
+      setPricingSaved(true);
+      setTimeout(() => setPricingSaved(false), 2500);
+    } catch (err: unknown) {
+      setPricingError(
+        err instanceof Error ? err.message : 'Failed to save card prices to Firestore.'
+      );
+    } finally {
+      setSavingPricing(false);
     }
-  });
-
-  const handleAddColor = (hex: string) => {
-    const normalized = hex.trim().toUpperCase();
-    if (!/^#[0-9A-F]{6}$/i.test(normalized) || customColors.includes(normalized)) return;
-    const next = [...customColors, normalized];
-    setCustomColors(next);
-    localStorage.setItem('eazzzy_custom_colors', JSON.stringify(next));
   };
 
-  const handleRemoveColor = (hex: string) => {
-    const next = customColors.filter((c) => c !== hex);
-    setCustomColors(next);
-    localStorage.setItem('eazzzy_custom_colors', JSON.stringify(next));
+  const handleSaveGeneralSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettingsError('');
+    setSavingSettings(true);
+    try {
+      await onSaveAppSettings(settingsDraft);
+      setSettingsSaved(true);
+      setTimeout(() => setSettingsSaved(false), 2500);
+    } catch (err: unknown) {
+      setSettingsError(
+        err instanceof Error ? err.message : 'Failed to save settings to Firestore.'
+      );
+    } finally {
+      setSavingSettings(false);
+    }
   };
-  const [configSaved, setConfigSaved] = useState(false);
+
+  const handleAddAdminEmail = () => {
+    const email = newAdminEmail.trim().toLowerCase();
+    if (!email || !email.includes('@') || settingsDraft.adminEmails.includes(email)) return;
+    setSettingsDraft((prev) => ({
+      ...prev,
+      adminEmails: [...prev.adminEmails, email],
+    }));
+    setNewAdminEmail('');
+  };
+
+  const handleRemoveAdminEmail = (email: string) => {
+    if (email.toLowerCase() === 'a@gmail.com') return;
+    setSettingsDraft((prev) => ({
+      ...prev,
+      adminEmails: prev.adminEmails.filter((e) => e !== email),
+    }));
+  };
   const [draft, setDraft] = useState<UserProfile>({
     ...DEFAULT_PROFILE,
     handle: '',
@@ -148,6 +269,25 @@ export function AdminOrders({
   const pendingCount = orders.filter((o) => o.status === 'pending').length;
   const programmedCount = orders.filter((o) => o.status === 'programmed').length;
   const shippedCount = orders.filter((o) => o.status === 'shipped').length;
+  const openSupportCount = supportMessages.filter((m) => m.status === 'open').length;
+  const filteredSupport = supportMessages.filter((m) =>
+    supportFilter === 'all' ? true : m.status === supportFilter
+  );
+  const selectedOrder = selectedOrderId
+    ? orders.find((o) => o.id === selectedOrderId) ?? null
+    : null;
+  const filteredOrders = orders.filter((o) => {
+    if (statusFilter !== 'all' && o.status !== statusFilter) return false;
+    const q = orderSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      o.shippingName.toLowerCase().includes(q) ||
+      o.handle.toLowerCase().includes(q) ||
+      o.phone.toLowerCase().includes(q) ||
+      o.shippingAddress.toLowerCase().includes(q) ||
+      o.cardName.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="min-h-screen bg-[#eef3f8] flex flex-col lg:flex-row">
@@ -187,7 +327,10 @@ export function AdminOrders({
           <nav className="mt-4 flex lg:flex-col gap-1.5 overflow-x-auto">
             <button
               type="button"
-              onClick={() => setTab('orders')}
+              onClick={() => {
+                setTab('orders');
+                setSelectedOrderId(null);
+              }}
               className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition whitespace-nowrap cursor-pointer ${tab === 'orders'
                 ? 'bg-[#0f172a] text-white shadow-sm'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-[#0f172a]'
@@ -200,6 +343,25 @@ export function AdminOrders({
               {pendingCount > 0 && (
                 <span className="rounded-full bg-[#60A5FA] px-2 py-0.5 text-[10px] text-white">
                   {pendingCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('support')}
+              className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition whitespace-nowrap cursor-pointer ${tab === 'support'
+                ? 'bg-[#0f172a] text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0f172a]'
+                }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <LifeBuoy className="h-4 w-4" />
+                Support Inbox
+              </span>
+              {openSupportCount > 0 && (
+                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] text-white">
+                  {openSupportCount}
                 </span>
               )}
             </button>
@@ -271,119 +433,536 @@ export function AdminOrders({
                 Settings &amp; Config
               </h1>
               <p className="mt-1 text-sm text-[#4A5D7A]">
-                Configure your NFC card URLs, default profile theme, and Firebase project.
+                Manage card pricing &amp; stock, order availability, support contacts, default page styles, and admin access.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#D6E0EE] bg-white p-5 sm:p-6 space-y-4">
+            {/* 1. NFC Card Catalog & Pricing */}
+            <form
+              onSubmit={handleSaveCardPricing}
+              className="rounded-2xl border border-[#D6E0EE] bg-white p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-bold text-[#021849]">
+                    NFC Card Pricing &amp; Stock
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#4A5D7A]">
+                    Updates prices, stock availability, and delivery note live for all customers.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPriceCurrency('GH₵');
+                    setPriceMap({
+                      'plain-white': '150',
+                      'plain-black': '180',
+                      'custom-logo': '250',
+                    });
+                    setDisabledIds([]);
+                    setDeliveryNote(
+                      'No payment needed now — our team will confirm and you pay on delivery.'
+                    );
+                  }}
+                  className="text-xs font-medium text-[#4A5D7A] hover:text-[#021849] hover:underline cursor-pointer"
+                >
+                  Reset defaults
+                </button>
+              </div>
+
+              {pricingError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  {pricingError}
+                </div>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
+                    Currency Symbol
+                  </label>
+                  <input
+                    type="text"
+                    value={priceCurrency}
+                    onChange={(e) => setPriceCurrency(e.target.value)}
+                    placeholder="GH₵"
+                    maxLength={8}
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-sm font-semibold text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
+                    Delivery / Payment Note
+                  </label>
+                  <input
+                    type="text"
+                    value={deliveryNote}
+                    onChange={(e) => setDeliveryNote(e.target.value)}
+                    placeholder="Pay on delivery · 1–2 days in Accra"
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {NFC_PRODUCTS.map((product) => {
+                  const amount = priceMap[product.id] ?? '';
+                  const inStock = !disabledIds.includes(product.id);
+                  return (
+                    <div
+                      key={product.id}
+                      className={`flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                        inStock
+                          ? 'border-[#D6E0EE] bg-[#F4F7FB]/70'
+                          : 'border-slate-200 bg-slate-100/70 opacity-80'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs font-bold text-[#021849]">{product.name}</p>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              inStock
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {inStock ? 'In stock' : 'Out of stock'}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#4A5D7A]">{product.tagline}</p>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold text-[#4A5D7A]">
+                            {priceCurrency.trim() || 'GH₵'}
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            required
+                            value={amount}
+                            onChange={(e) =>
+                              setPriceMap((prev) => ({
+                                ...prev,
+                                [product.id]: e.target.value.replace(/[^0-9.,]/g, ''),
+                              }))
+                            }
+                            placeholder="150"
+                            className="w-24 rounded-xl border border-[#CBD7E8] bg-white px-3 py-1.5 text-sm font-semibold text-[#021849] outline-none focus:border-[#021849]"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={inStock}
+                          aria-label={`Toggle stock for ${product.name}`}
+                          onClick={() => toggleProductStock(product.id)}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition cursor-pointer ${
+                            inStock ? 'bg-[#0f172a]' : 'bg-slate-300'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition ${
+                              inStock ? 'translate-x-6' : 'translate-x-1'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <p className="text-[11px] text-[#4A5D7A]">
+                  Saved to Firestore (<span className="font-mono-tech">settings/pricing</span>)
+                </p>
+                <button
+                  type="submit"
+                  disabled={savingPricing}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#021849] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#072466] disabled:opacity-60 cursor-pointer"
+                >
+                  {pricingSaved ? <Check className="h-4 w-4 text-emerald-400" /> : <Save className="h-4 w-4" />}
+                  {savingPricing ? 'Saving…' : pricingSaved ? 'Catalog Saved' : 'Save Pricing & Stock'}
+                </button>
+              </div>
+            </form>
+
+            {/* 2. Orders, Support, Public URL, Defaults & Admin Access */}
+            <form
+              onSubmit={handleSaveGeneralSettings}
+              className="rounded-2xl border border-[#D6E0EE] bg-white p-5 sm:p-6 space-y-6"
+            >
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
-                  NFC Base URL
-                </label>
-                <input
-                  type="url"
-                  value={baseUrl}
-                  onChange={(e) => setBaseUrl(e.target.value)}
-                  className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 font-mono-tech text-xs text-[#021849] outline-none focus:border-[#021849]"
-                />
-                <p className="mt-1 text-[11px] text-[#4A5D7A]">
-                  Cards will be programmed as <span className="font-mono-tech">{baseUrl}/?u=handle</span>
+                <h2 className="font-display text-base font-bold text-[#021849]">
+                  Storefront, Defaults &amp; Team Access
+                </h2>
+                <p className="mt-0.5 text-xs text-[#4A5D7A]">
+                  Synced live across onboarding, customer order tracking, QR codes, and Admin Console.
                 </p>
               </div>
 
+              {settingsError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  {settingsError}
+                </div>
+              )}
+
+              {/* Accepting Orders Toggle */}
+              <div className="rounded-xl border border-[#D6E0EE] bg-[#F4F7FB]/70 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-[#021849]">Accepting New NFC Card Orders</p>
+                    <p className="text-[11px] text-[#4A5D7A]">
+                      Turn off temporarily if you&apos;re out of blank cards or on break.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settingsDraft.acceptingOrders}
+                    aria-label="Accepting new NFC card orders"
+                    onClick={() =>
+                      setSettingsDraft((prev) => ({
+                        ...prev,
+                        acceptingOrders: !prev.acceptingOrders,
+                      }))
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition cursor-pointer ${
+                      settingsDraft.acceptingOrders ? 'bg-emerald-600' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition ${
+                        settingsDraft.acceptingOrders ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {!settingsDraft.acceptingOrders && (
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#4A5D7A]">
+                      Paused Orders Message (shown to customers)
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.pausedOrdersMessage}
+                      onChange={(e) =>
+                        setSettingsDraft((prev) => ({
+                          ...prev,
+                          pausedOrdersMessage: e.target.value,
+                        }))
+                      }
+                      placeholder="We are temporarily restocking NFC cards. Please check back soon!"
+                      className="w-full rounded-xl border border-[#CBD7E8] bg-white px-3.5 py-2 text-xs text-[#021849] outline-none focus:border-[#021849]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Support Contact Info */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
+                    Business Support WhatsApp
+                  </label>
+                  <input
+                    type="tel"
+                    value={settingsDraft.supportWhatsapp}
+                    onChange={(e) =>
+                      setSettingsDraft((prev) => ({ ...prev, supportWhatsapp: e.target.value }))
+                    }
+                    placeholder="+233 24 000 0000"
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                  <p className="mt-1 text-[11px] text-[#4A5D7A]">
+                    Adds a WhatsApp support button on customer order cards.
+                  </p>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
+                    Support Email
+                  </label>
+                  <input
+                    type="email"
+                    value={settingsDraft.supportEmail}
+                    onChange={(e) =>
+                      setSettingsDraft((prev) => ({ ...prev, supportEmail: e.target.value }))
+                    }
+                    placeholder="support@eazzzyconnect.io"
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                </div>
+              </div>
+
+              {/* NFC Base URL */}
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
-                  Default Page Theme
+                  Production NFC Base URL
                 </label>
-                <select
-                  value={defaultTheme}
-                  onChange={(e) => setDefaultTheme(e.target.value as ThemeId)}
-                  className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none"
-                >
-                  {(['minimal', 'midnight'] as ThemeId[]).map((id) => (
-                    <option key={id} value={id}>
-                      {id === 'minimal' ? 'Light (White)' : 'Dark'}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Preset Colors & Hex Color Picker */}
-                <div className="mt-3 space-y-2.5">
-                  <span className="block text-[11px] font-medium text-[#4A5D7A]">
-                    Page Theme Colors (click to select, × to remove)
+                <input
+                  type="url"
+                  required
+                  value={settingsDraft.nfcBaseUrl}
+                  onChange={(e) =>
+                    setSettingsDraft((prev) => ({ ...prev, nfcBaseUrl: e.target.value }))
+                  }
+                  placeholder="https://one-tap-9d82b.web.app"
+                  className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 font-mono-tech text-xs text-[#021849] outline-none focus:border-[#021849]"
+                />
+                <p className="mt-1 text-[11px] text-[#4A5D7A]">
+                  Cards &amp; QR codes resolve as{' '}
+                  <span className="font-mono-tech">
+                    {(settingsDraft.nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '')}/?u=handle
                   </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {customColors.map((hex) => (
-                      <div key={hex} className="group relative">
-                        <button
-                          type="button"
-                          onClick={() => setCustomHex(hex)}
-                          title={hex}
-                          className={`h-7 w-7 rounded-lg border transition cursor-pointer ${customHex.toLowerCase() === hex.toLowerCase()
-                            ? 'ring-2 ring-[#021849] ring-offset-1 border-[#021849]'
-                            : 'border-[#CBD7E8]'
-                            }`}
-                          style={{ backgroundColor: hex }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveColor(hex)}
-                          title={`Remove ${hex}`}
-                          className="absolute -top-1.5 -right-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-black text-[10px] font-bold text-white group-hover:flex cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                </p>
+              </div>
 
-                  <div className="flex items-center gap-2">
-                    <div className="flex flex-1 items-center gap-2 rounded-lg border border-[#CBD7E8] bg-[#F4F7FB] px-2.5 py-1.5">
-                      <input
-                        type="color"
-                        value={customHex}
-                        onChange={(e) => setCustomHex(e.target.value)}
-                        aria-label="Pick hex color"
-                        className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
-                      />
-                      <input
-                        type="text"
-                        value={customHex}
-                        onChange={(e) => setCustomHex(e.target.value)}
-                        maxLength={7}
-                        placeholder="#021849"
-                        className="w-full bg-transparent font-mono-tech text-xs text-[#021849] outline-none"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleAddColor(customHex)}
-                      className="rounded-lg bg-[#021849] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#072466] cursor-pointer"
+              {/* Default Theme & Layout for new users */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
+                    Default Page Theme (New Users)
+                  </label>
+                  <select
+                    value={settingsDraft.defaultTheme}
+                    onChange={(e) =>
+                      setSettingsDraft((prev) => ({
+                        ...prev,
+                        defaultTheme: e.target.value as ThemeId,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none"
+                  >
+                    <option value="minimal">Light (Warm Paper)</option>
+                    <option value="midnight">Dark</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
+                    Default Page Layout (New Users)
+                  </label>
+                  <select
+                    value={settingsDraft.defaultPhotoLayout}
+                    onChange={(e) =>
+                      setSettingsDraft((prev) => ({
+                        ...prev,
+                        defaultPhotoLayout: e.target.value as AppSettingsConfig['defaultPhotoLayout'],
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none"
+                  >
+                    <option value="small-circle">Small Circle</option>
+                    <option value="split">Compact Split</option>
+                    <option value="large-circle">Large Circle</option>
+                    <option value="banner">Full Banner</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Authorized Admin Emails */}
+              <div className="space-y-2.5">
+                <label className="block text-xs font-medium text-[#4A5D7A]">
+                  Authorized Admin Accounts
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {settingsDraft.adminEmails.map((email) => (
+                    <span
+                      key={email}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#CBD7E8] bg-[#F4F7FB] px-3 py-1 font-mono-tech text-xs text-[#021849]"
                     >
-                      Add Color
-                    </button>
-                  </div>
+                      {email}
+                      {email === 'a@gmail.com' ? (
+                        <span className="text-[10px] font-sans font-semibold text-slate-400">
+                          (owner)
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAdminEmail(email)}
+                          className="ml-0.5 text-slate-400 hover:text-red-600 cursor-pointer"
+                          aria-label={`Remove admin ${email}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="email"
+                    value={newAdminEmail}
+                    onChange={(e) => setNewAdminEmail(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddAdminEmail();
+                      }
+                    }}
+                    placeholder="staff@example.com"
+                    className="flex-1 rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-xs text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddAdminEmail}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#CBD7E8] bg-white px-3.5 py-2 text-xs font-semibold text-[#021849] hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Admin
+                  </button>
                 </div>
               </div>
 
               <div className="rounded-xl border border-[#D6E0EE] bg-[#F4F7FB] p-3.5 text-xs text-[#4A5D7A] space-y-1">
                 <p className="font-semibold text-[#021849]">Firebase Project</p>
                 <p className="font-mono-tech text-[11px]">Project ID: one-tap-9d82b</p>
-                <p className="font-mono-tech text-[11px]">Admin: a@gmail.com</p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setConfigSaved(true);
-                  setTimeout(() => setConfigSaved(false), 2000);
-                }}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#60A5FA] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#3B82F6] cursor-pointer"
-              >
-                {configSaved ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-                {configSaved ? 'Config Saved' : 'Save Config'}
-              </button>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <p className="text-[11px] text-[#4A5D7A]">
+                  Saved to Firestore (<span className="font-mono-tech">settings/app</span>)
+                </p>
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#021849] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#072466] disabled:opacity-60 cursor-pointer"
+                >
+                  {settingsSaved ? <Check className="h-4 w-4 text-emerald-400" /> : <Save className="h-4 w-4" />}
+                  {savingSettings ? 'Saving…' : settingsSaved ? 'Settings Saved' : 'Save Settings'}
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : tab === 'support' ? (
+          <div className="space-y-6">
+            <div className="flex flex-col gap-3 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h1 className="font-display text-2xl font-bold tracking-tight text-[#0f172a]">
+                  Support Inbox
+                </h1>
+                <p className="mt-1 text-sm text-slate-500">
+                  Messages submitted from the Contact &amp; Support form across your site.
+                </p>
+              </div>
+              <div className="inline-flex items-center rounded-full border border-slate-200 bg-white p-0.5">
+                {(['all', 'open', 'resolved'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setSupportFilter(f)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition cursor-pointer ${
+                      supportFilter === f
+                        ? 'bg-[#0f172a] text-white'
+                        : 'text-slate-600 hover:text-[#0f172a]'
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {filteredSupport.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-12 text-center">
+                <LifeBuoy className="mx-auto h-8 w-8 text-slate-400" />
+                <p className="mt-3 font-display text-base font-bold text-[#0f172a]">
+                  {supportMessages.length === 0 ? 'No support messages yet' : 'No messages in this filter'}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  When customers contact support, their messages will appear here in real time.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredSupport.map((msg) => {
+                  const isOpen = msg.status === 'open';
+                  return (
+                    <div
+                      key={msg.id}
+                      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-3.5"
+                    >
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-display text-base font-bold text-[#0f172a]">
+                              {msg.name}
+                            </h2>
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                                isOpen
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
+                            >
+                              {msg.status}
+                            </span>
+                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                              {msg.topic}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {msg.email}
+                            {msg.handle ? ` · @${msg.handle}` : ''} · {msg.createdAt}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <a
+                            href={`mailto:${msg.email}?subject=${encodeURIComponent(`Re: ${msg.topic} — eazzzyconnect Support`)}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                            Reply
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(`msg-${msg.id}`, msg.email)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            {copiedId === `msg-${msg.id}` ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                Email
+                              </>
+                            )}
+                          </button>
+                          {onUpdateSupportStatus && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUpdateSupportStatus(msg.id, isOpen ? 'resolved' : 'open')
+                              }
+                              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                                isOpen
+                                  ? 'bg-[#0f172a] text-white hover:bg-[#1e293b]'
+                                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              {isOpen ? 'Mark Resolved' : 'Reopen'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="whitespace-pre-wrap rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-sm leading-relaxed text-slate-700">
+                        {msg.message}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : tab === 'users' ? (
           <div className="space-y-6">
@@ -411,7 +990,7 @@ export function AdminOrders({
             ) : (
               <div className="space-y-3">
                 {allProfiles.map((p) => {
-                  const url = `${baseUrl}/?u=${p.handle}`;
+                  const url = `${(appSettings.nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '')}/?u=${p.handle}`;
                   return (
                     <div
                       key={p.handle}
@@ -802,110 +1381,300 @@ export function AdminOrders({
               </div>
             </div>
           </div>
+        ) : selectedOrder ? (
+          <AdminOrderDetail
+            order={selectedOrder}
+            nfcBaseUrl={appSettings.nfcBaseUrl}
+            onBack={() => setSelectedOrderId(null)}
+            onUpdateStatus={(_id, nextStatus) => requestStatusChange(selectedOrder, nextStatus)}
+          />
         ) : (
           <div className="space-y-6">
-            {/* Stats */}
-            <div className="grid grid-cols-3 gap-3 max-w-md">
-              <div className="rounded-xl border border-[#D6E0EE] bg-white p-3.5">
-                <p className="font-display text-xl font-bold text-[#021849]">{pendingCount}</p>
-                <p className="text-xs text-[#4A5D7A]">Pending</p>
+            {/* Header */}
+            <div className="flex flex-col gap-3 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h1 className="font-display text-2xl font-bold tracking-tight text-[#0f172a]">
+                  Card Orders
+                </h1>
+                <p className="mt-1 text-sm text-slate-500">
+                  Review NFC card enquiries, program links, download logos &amp; QR codes, and track fulfillment.
+                </p>
               </div>
-              <div className="rounded-xl border border-[#D6E0EE] bg-white p-3.5">
-                <p className="font-display text-xl font-bold text-[#021849]">{programmedCount}</p>
-                <p className="text-xs text-[#4A5D7A]">Programmed</p>
-              </div>
-              <div className="rounded-xl border border-[#D6E0EE] bg-white p-3.5">
-                <p className="font-display text-xl font-bold text-[#021849]">{shippedCount}</p>
-                <p className="text-xs text-[#4A5D7A]">Shipped</p>
-              </div>
+              <span className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-white px-3 py-1 font-mono-tech text-xs font-semibold text-slate-600">
+                {orders.length} total {orders.length === 1 ? 'order' : 'orders'}
+              </span>
             </div>
 
-            {orders.length === 0 ? (
-              <div className="rounded-2xl border border-[#D6E0EE] bg-white p-10 text-center">
-                <Package className="mx-auto h-8 w-8 text-[#4A5D7A]" />
-                <p className="mt-3 font-display text-base font-bold text-[#021849]">
+            {/* Clickable Status Filter Stats */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { id: 'all' as const, label: 'All Orders', count: orders.length, dot: 'bg-slate-400' },
+                { id: 'pending' as const, label: 'Pending', count: pendingCount, dot: 'bg-amber-500' },
+                { id: 'programmed' as const, label: 'Programmed', count: programmedCount, dot: 'bg-blue-500' },
+                { id: 'shipped' as const, label: 'Shipped', count: shippedCount, dot: 'bg-emerald-500' },
+              ].map((stat) => {
+                const active = statusFilter === stat.id;
+                return (
+                  <button
+                    key={stat.id}
+                    type="button"
+                    onClick={() => setStatusFilter(stat.id)}
+                    className={`rounded-2xl border p-4 text-left transition cursor-pointer ${active
+                      ? 'border-[#0f172a] bg-white ring-1 ring-[#0f172a] shadow-xs'
+                      : 'border-slate-200/80 bg-white/90 hover:border-slate-300 hover:bg-white'
+                      }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-slate-500">{stat.label}</span>
+                      <span className={`h-2 w-2 rounded-full ${stat.dot}`} />
+                    </div>
+                    <p className="mt-2 font-display text-2xl font-bold text-[#0f172a]">
+                      {stat.count}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Search Bar */}
+            {orders.length > 0 && (
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  placeholder="Search by customer name, @handle, phone, card type, or location…"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-[#0f172a] outline-none placeholder:text-slate-400 focus:border-[#0f172a]"
+                />
+              </div>
+            )}
+
+            {ordersError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+                {ordersError}
+              </div>
+            )}
+
+            {ordersLoading && orders.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-12 text-center text-xs text-slate-500">
+                Loading card requests…
+              </div>
+            ) : orders.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-12 text-center">
+                <Package className="mx-auto h-8 w-8 text-slate-400" />
+                <p className="mt-3 font-display text-base font-bold text-[#0f172a]">
                   No card requests yet
                 </p>
-                <p className="mt-1 text-xs text-[#4A5D7A]">
+                <p className="mt-1 text-xs text-slate-500">
                   When users request an NFC card from the Profile Builder, their orders will appear
-                  here.
+                  here in real time.
                 </p>
               </div>
+            ) : filteredOrders.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-10 text-center">
+                <p className="font-display text-sm font-bold text-[#0f172a]">
+                  No matching orders
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Try clearing your search or switching the status filter.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('all');
+                    setOrderSearch('');
+                  }}
+                  className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              </div>
             ) : (
-              <div className="space-y-4">
-                {orders.map((order) => (
-                  <div
-                    key={order.id}
-                    className="rounded-2xl border border-[#D6E0EE] bg-white p-4 sm:p-6 space-y-4"
-                  >
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-display text-base font-bold text-[#021849]">
-                            {order.shippingName}
-                          </h2>
-                          <span
-                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${STATUS_STYLE[order.status]
-                              }`}
+              <div className="space-y-3">
+                {filteredOrders.map((order) => {
+                  const base = (appSettings.nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '');
+                  const nfcLink = `${base}/?u=${order.handle}`;
+                  const cardAccent =
+                    order.cardId === 'plain-black'
+                      ? 'bg-zinc-900 text-white border-zinc-800'
+                      : order.cardId === 'custom-logo'
+                        ? 'bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-blue-500'
+                        : 'bg-slate-50 text-slate-700 border-slate-200';
+
+                  return (
+                    <div
+                      key={order.id}
+                      onClick={() => setSelectedOrderId(order.id)}
+                      className="group rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs transition hover:border-slate-300 hover:shadow-md cursor-pointer"
+                    >
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        {/* Left: Card swatch + Customer Summary */}
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          <div
+                            className={`flex h-11 w-14 shrink-0 items-center justify-center rounded-xl border shadow-xs ${cardAccent}`}
                           >
-                            {order.status}
-                          </span>
+                            {order.logoUrl ? (
+                              <img
+                                src={order.logoUrl}
+                                alt="Logo"
+                                className="h-7 w-7 rounded object-contain bg-white/95 p-0.5"
+                              />
+                            ) : (
+                              <CreditCard className="h-4 w-4 opacity-80" />
+                            )}
+                          </div>
+
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h2 className="font-display text-base font-bold text-[#0f172a] group-hover:text-[#2563eb] transition-colors">
+                                {order.shippingName}
+                              </h2>
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${STATUS_STYLE[order.status]}`}
+                              >
+                                {order.status}
+                              </span>
+                              {order.logoUrl && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 border border-indigo-100">
+                                  <ImageIcon className="h-3 w-3" />
+                                  Logo attached
+                                </span>
+                              )}
+                            </div>
+
+                            <p className="mt-0.5 text-xs text-slate-600">
+                              <span className="font-medium text-slate-800">{order.cardName}</span> ·{' '}
+                              <span className="font-mono-tech text-slate-500">@{order.handle}</span> ·{' '}
+                              <span>{order.createdAt}</span>
+                            </p>
+
+                            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                              <span className="inline-flex items-center gap-1">
+                                <Phone className="h-3 w-3 text-slate-400" />
+                                {order.phone}
+                              </span>
+                              <span className="inline-flex items-center gap-1 truncate max-w-xs">
+                                <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
+                                <span className="truncate">{order.shippingAddress}</span>
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <p className="mt-0.5 text-xs text-[#4A5D7A]">
-                          {order.cardName} · @{order.handle} · {order.createdAt}
-                        </p>
+
+                        {/* Right: Quick Actions */}
+                        <div
+                          className="flex flex-wrap items-center gap-2 shrink-0 border-t border-slate-100 pt-3 sm:border-t-0 sm:pt-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(order.id, nfcLink)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          >
+                            {copiedId === order.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Wifi className="h-3.5 w-3.5 rotate-90 text-[#2563eb]" />
+                                Copy Link
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderId(order.id)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f172a] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#1e293b] cursor-pointer"
+                          >
+                            View &amp; Process
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
-
-                      <select
-                        value={order.status}
-                        onChange={(e) => onUpdateStatus(order.id, e.target.value as OrderStatus)}
-                        className="rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3 py-2 text-xs font-medium text-[#021849] outline-none"
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="programmed">Programmed</option>
-                        <option value="shipped">Shipped</option>
-                      </select>
                     </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-[#D6E0EE] bg-[#F4F7FB] p-3">
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <Wifi className="h-4 w-4 shrink-0 rotate-90 text-[#60A5FA]" />
-                        <span className="truncate font-mono-tech text-xs text-[#021849]">
-                          {order.profileUrl}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(order.id, order.profileUrl)}
-                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#021849] px-3 py-1.5 text-xs font-medium text-[#F4F7FB] hover:bg-[#072466] cursor-pointer"
-                      >
-                        {copiedId === order.id ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            Copy NFC Link
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="flex items-start gap-2 text-xs text-[#4A5D7A]">
-                      <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4A5D7A]" />
-                      <span>
-                        {order.shippingAddress} · Phone: {order.phone}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Status Change Confirmation Modal */}
+      {pendingStatusChange && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm status change"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 border border-amber-200">
+                  <AlertCircle className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#0f172a]">
+                    Confirm Status Change
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {pendingStatusChange.order.shippingName} · @{pendingStatusChange.order.handle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingStatusChange(null)}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                aria-label="Close confirmation"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3.5">
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize ${STATUS_STYLE[pendingStatusChange.order.status]}`}
+              >
+                {pendingStatusChange.order.status}
+              </span>
+              <ArrowRight className="h-4 w-4 text-slate-400" />
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize ${STATUS_STYLE[pendingStatusChange.nextStatus]}`}
+              >
+                {pendingStatusChange.nextStatus}
+              </span>
+            </div>
+
+            <p className="mt-4 text-xs leading-relaxed text-slate-600">
+              {STATUS_CONFIRM_NOTE[pendingStatusChange.nextStatus]}
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingStatusChange(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmStatusChange}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f172a] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e293b] cursor-pointer"
+              >
+                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                Confirm Change
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
