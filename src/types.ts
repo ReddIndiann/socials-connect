@@ -62,6 +62,7 @@ export interface UserProfile {
   photoLayout?: 'split' | 'large-circle' | 'small-circle' | 'banner';
   links: SocialLink[];
   nfcTaps: number;
+  linkClicks?: Record<string, number>;
   lastHandleChangeAt?: number;
   previousHandles?: string[];
   redirectTo?: string;

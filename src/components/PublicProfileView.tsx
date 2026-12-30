@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { useState } from 'react';
+import { doc, increment, setDoc, updateDoc } from 'firebase/firestore';
 import { ArrowLeft, Check, ExternalLink, Send, User, UserPlus, Wifi, X } from 'lucide-react';
 import { db } from '../firebase';
 import { THEME_STYLES } from '../data/mockProfiles';
@@ -153,7 +153,6 @@ export function AboutPage({
   const [sendingContact, setSendingContact] = useState(false);
   const [contactSent, setContactSent] = useState(false);
   const [contactError, setContactError] = useState('');
-  const clickOffsetsRef = useRef<Record<string, number>>({});
 
   const showCoverBanner = profile.showCover !== false;
   const cover = showCoverBanner ? profile.coverUrl : undefined;
@@ -172,13 +171,9 @@ export function AboutPage({
 
   const handleTrackLinkClick = (linkId: string) => {
     if (previewOnly || !profile.handle) return;
-    clickOffsetsRef.current[linkId] = (clickOffsetsRef.current[linkId] || 0) + 1;
-    const updatedLinks = profile.links.map((l) => ({
-      ...l,
-      clicks: (l.clicks ?? 0) + (clickOffsetsRef.current[l.id] || 0),
-    }));
+    const safeKey = linkId.replace(/[.$/[\]#]/g, '_');
     updateDoc(doc(db, 'profiles', profile.handle.toLowerCase()), {
-      links: updatedLinks,
+      [`linkClicks.${safeKey}`]: increment(1),
     }).catch(() => {
       // ignore if Firestore rules restrict public link click writes
     });

@@ -27,7 +27,8 @@ import {
 } from 'lucide-react';
 import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { DEFAULT_PROFILE, NFC_PRODUCTS } from '../data/mockProfiles';
+import { NFC_PRODUCTS } from '../data/mockProfiles';
+import { getInitials } from './ImageCropModal';
 import {
   AppSettingsConfig,
   CardOrder,
@@ -231,15 +232,26 @@ export function AdminOrders({
       adminEmails: prev.adminEmails.filter((e) => e !== email),
     }));
   };
-  const [draft, setDraft] = useState<UserProfile>({
-    ...DEFAULT_PROFILE,
+  const createCleanAdminDraft = (): UserProfile => ({
     handle: '',
     displayName: '',
+    headline: '',
+    bio: '',
+    email: '',
     phone: '',
     location: '',
-    bio: '',
-    links: [{ id: '1', platform: 'instagram', label: 'Instagram', url: 'https://instagram.com/' }],
+    avatarUrl: '',
+    coverUrl: '',
+    showCover: true,
+    spotlightLabel: '',
+    spotlightUrl: '',
+    theme: appSettings.defaultTheme || 'minimal',
+    photoLayout: appSettings.defaultPhotoLayout || 'small-circle',
+    links: [],
+    nfcTaps: 0,
   });
+
+  const [draft, setDraft] = useState<UserProfile>(() => createCleanAdminDraft());
   const [savingProfile, setSavingProfile] = useState(false);
   const [savedUrl, setSavedUrl] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -265,18 +277,27 @@ export function AdminOrders({
     setSavingProfile(true);
     try {
       const linkedEmail = (draft.ownerEmail || '').trim().toLowerCase();
-      const payload = Object.fromEntries(
-        Object.entries({
-          ...draft,
-          handle,
-          ...(linkedEmail ? { ownerEmail: linkedEmail } : {}),
-        }).filter(([, v]) => v !== undefined && v !== '')
-      );
-      await setDoc(doc(db, 'profiles', handle), {
+      const cleanedDraft: UserProfile = {
         ...draft,
-        ...payload,
         handle,
-        ...(linkedEmail ? { ownerEmail: linkedEmail } : {}),
+        displayName: draft.displayName.trim(),
+        headline: (draft.headline || '').trim(),
+        bio: (draft.bio || '').trim(),
+        phone: (draft.phone || '').trim(),
+        location: (draft.location || '').trim(),
+        spotlightLabel: (draft.spotlightLabel || '').trim(),
+        spotlightUrl: (draft.spotlightUrl || '').trim(),
+        ...(linkedEmail ? { ownerEmail: linkedEmail } : { ownerEmail: '' }),
+      };
+      const payload = Object.fromEntries(
+        Object.entries(cleanedDraft).filter(([, v]) => v !== undefined)
+      );
+      await setDoc(doc(db, 'profiles', handle), payload);
+      setAllProfiles((prev) => {
+        const exists = prev.some((p) => p.handle === handle);
+        return exists
+          ? prev.map((p) => (p.handle === handle ? cleanedDraft : p))
+          : [cleanedDraft, ...prev];
       });
       const base = (appSettings.nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '');
       setSavedUrl(`${base}/${handle}`);
@@ -1028,14 +1049,17 @@ export function AdminOrders({
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[#D6E0EE] bg-white p-4"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={
-                            p.avatarUrl ||
-                            '/kwame-avatar.jpg'
-                          }
-                          alt={p.displayName}
-                          className="h-11 w-11 shrink-0 rounded-full object-cover border border-[#D6E0EE]"
-                        />
+                        {p.avatarUrl ? (
+                          <img
+                            src={p.avatarUrl}
+                            alt={p.displayName}
+                            className="h-11 w-11 shrink-0 rounded-full object-cover border border-[#D6E0EE]"
+                          />
+                        ) : (
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#D6E0EE] bg-[#e2eaf4] text-xs font-bold text-[#1e3a5f]">
+                            {getInitials(p.displayName || p.handle) || '?'}
+                          </div>
+                        )}
                         <div className="min-w-0">
                           <p className="font-display text-sm font-bold text-[#021849] truncate">
                             {p.displayName || p.handle}
@@ -1096,9 +1120,22 @@ export function AdminOrders({
               onSubmit={handleSaveManualProfile}
               className="lg:col-span-7 rounded-2xl border border-[#D6E0EE] bg-white p-5 sm:p-6 space-y-5"
             >
-              <h2 className="font-display text-lg font-bold text-[#021849]">
-                Create / Update User Profile
-              </h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-lg font-bold text-[#021849]">
+                  Create / Update User Profile
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft(createCleanAdminDraft());
+                    setSavedUrl('');
+                    setSaveError('');
+                  }}
+                  className="rounded-lg border border-[#CBD7E8] bg-[#F4F7FB] px-3 py-1.5 text-xs font-semibold text-[#021849] hover:bg-[#EAF0F8] cursor-pointer"
+                >
+                  Clear Form
+                </button>
+              </div>
 
               {saveError && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
@@ -1137,17 +1174,20 @@ export function AdminOrders({
               {/* Photo & Cover Upload */}
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
-                  <img
-                    src={
-                      draft.avatarUrl ||
-                      '/kwame-avatar.jpg'
-                    }
-                    alt={draft.displayName || 'User'}
-                    className="h-14 w-14 shrink-0 rounded-full object-cover border border-[#D6E0EE]"
-                  />
+                  {draft.avatarUrl ? (
+                    <img
+                      src={draft.avatarUrl}
+                      alt={draft.displayName || 'User'}
+                      className="h-14 w-14 shrink-0 rounded-full object-cover border border-[#D6E0EE]"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#D6E0EE] bg-[#e2eaf4] text-sm font-bold text-[#1e3a5f]">
+                      {getInitials(draft.displayName || draft.handle) || '?'}
+                    </div>
+                  )}
                   <label className="inline-flex items-center gap-2 rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-xs font-semibold text-[#021849] hover:bg-[#EAF0F8] cursor-pointer">
                     <Upload className="h-3.5 w-3.5" />
-                    Upload Photo
+                    {draft.avatarUrl ? 'Change Photo' : 'Upload Photo'}
                     <input
                       type="file"
                       accept="image/*"
@@ -1273,6 +1313,18 @@ export function AdminOrders({
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-medium text-[#4A5D7A]">
+                    One-Line Headline / Role
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.headline || ''}
+                    onChange={(e) => setDraft({ ...draft, headline: e.target.value })}
+                    placeholder="e.g. Founder & Creative Director"
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-medium text-[#4A5D7A]">
                     Link to User Account Email <span className="font-normal text-slate-400">(optional)</span>
                   </label>
                   <input
@@ -1303,6 +1355,30 @@ export function AdminOrders({
                     value={draft.location || ''}
                     onChange={(e) => setDraft({ ...draft, location: e.target.value })}
                     placeholder="Accra, GH"
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[#4A5D7A]">
+                    Spotlight Button Label <span className="font-normal text-slate-400">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.spotlightLabel || ''}
+                    onChange={(e) => setDraft({ ...draft, spotlightLabel: e.target.value })}
+                    placeholder="Book a Call / Visit Website"
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[#4A5D7A]">
+                    Spotlight Button URL <span className="font-normal text-slate-400">(optional)</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={draft.spotlightUrl || ''}
+                    onChange={(e) => setDraft({ ...draft, spotlightUrl: e.target.value })}
+                    placeholder="https://..."
                     className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
                   />
                 </div>

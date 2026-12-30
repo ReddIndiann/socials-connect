@@ -107,8 +107,9 @@ function parsePublicHandleFromLocation(): string | null {
 }
 
 function serializeProfileForDirtyCheck(p: UserProfile): string {
-  const { nfcTaps: _taps, ...rest } = p;
+  const { nfcTaps: _taps, linkClicks: _linkClicks, ...rest } = p;
   void _taps;
+  void _linkClicks;
   return JSON.stringify({
     ...rest,
     links: (p.links || []).map(({ clicks: _clicks, ...l }) => {
@@ -320,6 +321,19 @@ export function App() {
     // Preserve live nfcTaps & link clicks from Firestore so editing never wipes tap counts
     let liveTaps = Math.max(existingData?.nfcTaps ?? 0, updated.nfcTaps ?? 0);
     let sourceLinksForClicks = existingData?.links || [];
+    const mergedLinkClicks: Record<string, number> = {
+      ...(updated.linkClicks || {}),
+    };
+    const mergeClickMap = (source?: Record<string, number>) => {
+      if (!source) return;
+      Object.entries(source).forEach(([k, v]) => {
+        if (typeof v === 'number') {
+          mergedLinkClicks[k] = Math.max(mergedLinkClicks[k] ?? 0, v);
+        }
+      });
+    };
+    mergeClickMap(existingData?.linkClicks);
+
     if (isRenamingHandle && previousHandle) {
       try {
         const oldSnap = await getDoc(doc(db, 'profiles', previousHandle));
@@ -327,6 +341,7 @@ export function App() {
           const oldData = oldSnap.data() as UserProfile;
           liveTaps = Math.max(liveTaps, oldData.nfcTaps ?? 0);
           if (oldData.links?.length) sourceLinksForClicks = oldData.links;
+          mergeClickMap(oldData.linkClicks);
         }
       } catch {
         // ignore lookup errors
@@ -351,6 +366,7 @@ export function App() {
       ...cleanUpdated,
       handle,
       nfcTaps: liveTaps,
+      ...(Object.keys(mergedLinkClicks).length > 0 ? { linkClicks: mergedLinkClicks } : {}),
       links: mergedLinks,
       ownerId: user?.id ?? '',
       ...(user?.email ? { ownerEmail: user.email.trim().toLowerCase() } : {}),
@@ -467,25 +483,27 @@ export function App() {
     return () => unsub();
   }, []);
 
-  // Subscribe to general app settings in real time from Firestore
+  // Subscribe to public general app settings in real time from Firestore
   useEffect(() => {
     const unsub = onSnapshot(
       doc(db, 'settings', 'app'),
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as Partial<AppSettingsConfig>;
-          const merged: AppSettingsConfig = {
-            ...DEFAULT_APP_SETTINGS,
-            ...data,
-            nfcBaseUrl: (data.nfcBaseUrl || DEFAULT_APP_SETTINGS.nfcBaseUrl).replace(/\/+$/, ''),
-            adminEmails: normalizeAdminEmails(data.adminEmails),
-          };
-          setAppSettings(merged);
-          try {
-            localStorage.setItem('eazzzy_app_settings', JSON.stringify(merged));
-          } catch {
-            // ignore storage quota errors
-          }
+          setAppSettings((prev) => {
+            const merged: AppSettingsConfig = {
+              ...DEFAULT_APP_SETTINGS,
+              ...data,
+              nfcBaseUrl: (data.nfcBaseUrl || DEFAULT_APP_SETTINGS.nfcBaseUrl).replace(/\/+$/, ''),
+              adminEmails: prev.adminEmails,
+            };
+            try {
+              localStorage.setItem('eazzzy_app_settings', JSON.stringify(merged));
+            } catch {
+              // ignore storage quota errors
+            }
+            return merged;
+          });
         }
       },
       () => {
@@ -494,6 +512,35 @@ export function App() {
     );
     return () => unsub();
   }, []);
+
+  // Subscribe to private admin allowlist (Firestore rules only permit reads for authorized admins)
+  useEffect(() => {
+    if (!user) return;
+    const unsub = onSnapshot(
+      doc(db, 'settings', 'admins'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as { adminEmails?: string[] };
+          setAppSettings((prev) => {
+            const merged: AppSettingsConfig = {
+              ...prev,
+              adminEmails: normalizeAdminEmails(data.adminEmails),
+            };
+            try {
+              localStorage.setItem('eazzzy_app_settings', JSON.stringify(merged));
+            } catch {
+              // ignore storage quota errors
+            }
+            return merged;
+          });
+        }
+      },
+      () => {
+        // Expected permission-denied for non-admin users — keep defaults silently
+      }
+    );
+    return () => unsub();
+  }, [user]);
 
   const handleSavePricing = async (nextConfig: CardPricingConfig) => {
     const normalized: CardPricingConfig = {
@@ -525,7 +572,11 @@ export function App() {
       supportEmail: nextSettings.supportEmail.trim(),
       adminEmails: normalizeAdminEmails(nextSettings.adminEmails),
     };
-    await setDoc(doc(db, 'settings', 'app'), normalized);
+    const { adminEmails, ...publicSettings } = normalized;
+    await Promise.all([
+      setDoc(doc(db, 'settings', 'app'), publicSettings),
+      setDoc(doc(db, 'settings', 'admins'), { adminEmails }),
+    ]);
     setAppSettings(normalized);
     try {
       localStorage.setItem('eazzzy_app_settings', JSON.stringify(normalized));
@@ -981,8 +1032,23 @@ export function App() {
                 }
                 setView('landing');
               }}
-              onAuth={(u) => {
-                if (isAdminEmail(u.email)) {
+              onAuth={async (u) => {
+                let authorizedAdmin = isAdminEmail(u.email);
+                if (!authorizedAdmin) {
+                  try {
+                    const adminSnap = await getDoc(doc(db, 'settings', 'admins'));
+                    if (adminSnap.exists()) {
+                      const list = normalizeAdminEmails(
+                        (adminSnap.data() as { adminEmails?: string[] }).adminEmails
+                      );
+                      setAppSettings((prev) => ({ ...prev, adminEmails: list }));
+                      authorizedAdmin = list.includes(u.email.trim().toLowerCase());
+                    }
+                  } catch {
+                    // non-admin — permission-denied expected
+                  }
+                }
+                if (authorizedAdmin) {
                   setUser(u);
                   setView('admin');
                 } else {

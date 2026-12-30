@@ -249,68 +249,32 @@ export function ProfileBuilder({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  // Real-time subscription to the customer's own NFC card orders (matched by handle and/or ownerId)
+  // Real-time subscription to the signed-in customer's own NFC card orders (strictly scoped by ownerId)
   useEffect(() => {
-    const handle = (profile.handle || '').trim().toLowerCase();
     const uid = user?.id;
-    if (!handle && !uid) {
+    if (!uid) {
       setMyOrders([]);
       return;
     }
 
     setLoadingMyOrders(true);
-    const byHandle = new Map<string, CardOrder>();
-    const byOwner = new Map<string, CardOrder>();
-
-    const syncMerged = () => {
-      const merged = new Map<string, CardOrder>([...byHandle, ...byOwner]);
-      const list = Array.from(merged.values()).sort((a, b) => Number(b.id) - Number(a.id));
-      setMyOrders(list);
-      setLoadingMyOrders(false);
-    };
-
-    const unsubs: Array<() => void> = [];
-
-    if (handle) {
-      const qHandle = query(collection(db, 'orders'), where('handle', '==', handle));
-      unsubs.push(
-        onSnapshot(
-          qHandle,
-          (snap) => {
-            byHandle.clear();
-            snap.docs.forEach((d) => {
-              const data = d.data() as CardOrder;
-              byHandle.set(data.id || d.id, data);
-            });
-            syncMerged();
-          },
-          () => setLoadingMyOrders(false)
-        )
-      );
-    }
-
-    if (uid) {
-      const qOwner = query(collection(db, 'orders'), where('ownerId', '==', uid));
-      unsubs.push(
-        onSnapshot(
-          qOwner,
-          (snap) => {
-            byOwner.clear();
-            snap.docs.forEach((d) => {
-              const data = d.data() as CardOrder;
-              byOwner.set(data.id || d.id, data);
-            });
-            syncMerged();
-          },
-          () => setLoadingMyOrders(false)
-        )
-      );
-    }
+    const qOwner = query(collection(db, 'orders'), where('ownerId', '==', uid));
+    const unsub = onSnapshot(
+      qOwner,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => d.data() as CardOrder)
+          .sort((a, b) => Number(b.id) - Number(a.id));
+        setMyOrders(list);
+        setLoadingMyOrders(false);
+      },
+      () => setLoadingMyOrders(false)
+    );
 
     return () => {
-      unsubs.forEach((u) => u());
+      unsub();
     };
-  }, [profile.handle, user?.id]);
+  }, [user?.id]);
 
   const hasPendingOrder = myOrders.some((o) => o.status === 'pending');
   const HANDLE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -1494,7 +1458,7 @@ export function ProfileBuilder({
                             </select>
 
                             <span className="hidden sm:inline font-mono-tech text-[10px] text-[#525252]">
-                              {link.clicks ?? 0} clicks
+                              {(profile.linkClicks?.[link.id.replace(/[.$/[\]#]/g, '_')] ?? 0) + (link.clicks ?? 0)} clicks
                             </span>
                           </div>
 

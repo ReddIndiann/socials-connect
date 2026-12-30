@@ -11,37 +11,77 @@ service cloud.firestore {
         request.auth.token.email == 'a@gmail.com' ||
         request.auth.token.email == 'eazzzyconnect@gmail.com' ||
         (
-          exists(/databases/$(database)/documents/settings/app) &&
-          'adminEmails' in get(/databases/$(database)/documents/settings/app).data &&
-          request.auth.token.email in get(/databases/$(database)/documents/settings/app).data.adminEmails
+          exists(/databases/$(database)/documents/settings/admins) &&
+          'adminEmails' in get(/databases/$(database)/documents/settings/admins).data &&
+          request.auth.token.email in get(/databases/$(database)/documents/settings/admins).data.adminEmails
         )
       );
     }
 
-    // Public profiles (readable by anyone; writable by owner/admin; visitors may increment taps/clicks)
+    function isReservedHandle(h) {
+      return h in [
+        'admin', 'login', 'signin', 'signup', 'register', 'auth',
+        'api', 'app', 'builder', 'onboarding', 'settings', 'orders',
+        'support', 'help', 'contact', 'about', 'pricing', 'terms',
+        'privacy', 'features', 'dashboard', 'account', 'profile',
+        'profiles', 'nfc', 'qr', 'static', 'assets'
+      ];
+    }
+
+    // Visitors may ONLY increment nfcTaps (+1) or increment 1 key in linkClicks — never touch links/bio/owner
+    function isValidPublicMetricUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let tapsOk = !changed.hasAny(['nfcTaps']) || (
+        request.resource.data.nfcTaps is int &&
+        request.resource.data.nfcTaps == resource.data.get('nfcTaps', 0) + 1
+      );
+      let clicksOk = !changed.hasAny(['linkClicks']) || (
+        request.resource.data.linkClicks is map &&
+        request.resource.data.linkClicks.size() <= 50 &&
+        request.resource.data.linkClicks.diff(resource.data.get('linkClicks', {})).affectedKeys().size() == 1
+      );
+      return changed.hasOnly(['nfcTaps', 'linkClicks']) && changed.size() > 0 && tapsOk && clicksOk;
+    }
+
+    // Public profiles (readable by anyone; writable by owner/admin; visitors may only increment metrics)
     match /profiles/{handle} {
       allow read: if true;
-      allow create: if isSignedIn();
+      allow create: if isAdmin()
+        || (
+          isSignedIn() &&
+          !isReservedHandle(handle) &&
+          request.resource.data.ownerId == request.auth.uid
+        );
       allow update: if isAdmin()
-        || (isSignedIn() && (
-          resource.data.ownerId == request.auth.uid ||
-          (
-            'ownerEmail' in resource.data &&
-            resource.data.ownerEmail != '' &&
-            request.auth.token.email != null &&
-            resource.data.ownerEmail == request.auth.token.email.lower()
-          ) ||
-          (
-            (!('ownerId' in resource.data) || resource.data.ownerId == '') &&
-            (!('ownerEmail' in resource.data) || resource.data.ownerEmail == '')
+        || (
+          isSignedIn() &&
+          request.resource.data.ownerId == request.auth.uid && (
+            resource.data.ownerId == request.auth.uid ||
+            (
+              (!('ownerId' in resource.data) || resource.data.ownerId == '') &&
+              'ownerEmail' in resource.data &&
+              resource.data.ownerEmail != '' &&
+              request.auth.token.email != null &&
+              resource.data.ownerEmail == request.auth.token.email.lower()
+            ) ||
+            (
+              (!('ownerId' in resource.data) || resource.data.ownerId == '') &&
+              (!('ownerEmail' in resource.data) || resource.data.ownerEmail == '')
+            )
           )
-        ))
-        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nfcTaps', 'links']);
+        )
+        || isValidPublicMetricUpdate();
       allow delete: if isAdmin();
 
-      // Visitor contact-exchange submissions (anyone can leave contact; owner/admin can read)
+      // Visitor contact-exchange submissions (validated payload size; owner/admin can read & delete)
       match /contacts/{contactId} {
-        allow create: if true;
+        allow create: if request.resource.data.keys().hasOnly(['id', 'name', 'phone', 'email', 'note', 'createdAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 120
+          && request.resource.data.phone is string
+          && request.resource.data.phone.size() >= 3 && request.resource.data.phone.size() <= 40
+          && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 160))
+          && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500));
         allow read, delete: if isAdmin()
           || (
             isSignedIn() &&
@@ -51,26 +91,39 @@ service cloud.firestore {
       }
     }
 
-    // NFC card orders (signed-in users can create & view their own; admins manage all)
+    // NFC card orders (strictly private to the order owner and admins; validated on create)
     match /orders/{orderId} {
-      allow create: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.shippingName is string && request.resource.data.shippingName.size() <= 120
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 40
+        && request.resource.data.shippingAddress is string && request.resource.data.shippingAddress.size() <= 300;
       allow read: if isAdmin()
-        || (isSignedIn() && (
-          resource.data.ownerId == request.auth.uid ||
-          resource.data.handle != null
-        ));
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid);
       allow update, delete: if isAdmin();
     }
 
-    // App & pricing settings (publicly readable; admin-only writes)
+    // Private admin allowlist (readable & writable by admins only)
+    match /settings/admins {
+      allow read, write: if isAdmin();
+    }
+
+    // Public app & pricing settings (admin-only writes; never exposes settings/admins)
     match /settings/{docId} {
-      allow read: if true;
+      allow read: if docId != 'admins';
       allow write: if isAdmin();
     }
 
-    // Support inbox messages (anyone can submit; admin-only read/update)
+    // Support inbox messages (validated payload size; admin-only read/update/delete)
     match /support_messages/{msgId} {
-      allow create: if true;
+      allow create: if request.resource.data.keys().hasOnly(['id', 'name', 'email', 'handle', 'topic', 'message', 'status', 'createdAt'])
+        && request.resource.data.status == 'open'
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 120
+        && request.resource.data.email is string && request.resource.data.email.size() >= 3 && request.resource.data.email.size() <= 160
+        && request.resource.data.topic is string && request.resource.data.topic.size() >= 1 && request.resource.data.topic.size() <= 120
+        && request.resource.data.message is string && request.resource.data.message.size() >= 1 && request.resource.data.message.size() <= 3000
+        && (!('handle' in request.resource.data) || (request.resource.data.handle is string && request.resource.data.handle.size() <= 60));
       allow read, update, delete: if isAdmin();
     }
   }
