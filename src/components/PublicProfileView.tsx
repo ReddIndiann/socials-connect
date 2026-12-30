@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { doc, increment, setDoc, updateDoc } from 'firebase/firestore';
-import { ArrowLeft, Check, ExternalLink, Send, User, UserPlus, Wifi, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, ExternalLink, PauseCircle, Send, User, UserPlus, Wifi, X } from 'lucide-react';
 import { db } from '../firebase';
 import { THEME_STYLES } from '../data/mockProfiles';
 import { SocialPlatform, UserProfile, VisitorContact } from '../types';
@@ -209,15 +209,54 @@ export function AboutPage({
     }
   };
 
+  if (profile.isPaused && !previewOnly) {
+    return (
+      <div
+        className={
+          frame
+            ? `flex min-h-[380px] flex-col items-center justify-center px-8 py-16 text-center ${theme.bg} ${theme.text}`
+            : `flex min-h-[100dvh] flex-col items-center justify-center px-6 py-16 text-center ${theme.bg} ${theme.text}`
+        }
+      >
+        <div
+          className={`w-full max-w-md rounded-3xl border p-8 ${
+            isDark ? 'border-white/10 bg-white/5' : 'border-slate-200/80 bg-white shadow-sm'
+          }`}
+        >
+          <span
+            className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl ${
+              isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-50 text-amber-600'
+            }`}
+          >
+            <PauseCircle className="h-6 w-6" />
+          </span>
+          <h1 className="font-display text-xl font-bold tracking-tight text-inherit">
+            This page is temporarily paused
+          </h1>
+          <p className={`mt-2 text-sm leading-relaxed ${theme.muted}`}>
+            The owner has paused their public profile for now. Check back later.
+          </p>
+          <a
+            href="/"
+            className={`mt-6 inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${theme.button}`}
+          >
+            <span>Powered by eazzzyconnect</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={
         frame
           ? `h-auto px-8 py-10 text-left ${theme.bg} ${theme.text}`
-          : `min-h-[100dvh] px-7 py-12 sm:px-12 lg:py-16 ${theme.bg} ${theme.text}`
+          : `flex min-h-[100dvh] flex-col justify-between px-7 py-12 sm:px-12 lg:py-16 ${theme.bg} ${theme.text}`
       }
     >
-      <div className="mx-auto max-w-lg">
+      <div className="mx-auto w-full max-w-lg">
         {showCoverBanner && (cover || (layout === 'banner' && avatar)) && (
           <img
             src={cover || avatar}
@@ -431,6 +470,26 @@ export function AboutPage({
           </div>
         )}
       </div>
+
+      {/* Subtle viral acquisition footer on standalone tapped pages */}
+      {!frame && !previewOnly && (
+        <div className="mx-auto mt-14 w-full max-w-lg border-t border-current/10 pt-5 text-center">
+          <a
+            href="/"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-medium transition ${
+              isDark
+                ? 'border-white/10 bg-white/5 text-zinc-400 hover:border-white/20 hover:text-white'
+                : 'border-slate-200/80 bg-white/70 text-slate-500 hover:border-slate-300 hover:text-[#0f172a]'
+            }`}
+          >
+            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-[2px] border-current" />
+            <span>eazzzyconnect.</span>
+            <span className="opacity-40">·</span>
+            <span className="font-semibold">Get yours</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </a>
+        </div>
+      )}
 
       {/* Visitor Contact Exchange Modal */}
       {contactModalOpen && (

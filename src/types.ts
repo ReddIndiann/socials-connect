@@ -58,6 +58,7 @@ export interface UserProfile {
   spotlightLabel?: string;
   spotlightUrl?: string;
   allowContactBack?: boolean;
+  isPaused?: boolean;
   theme: ThemeId;
   photoLayout?: 'split' | 'large-circle' | 'small-circle' | 'banner';
   links: SocialLink[];
@@ -85,6 +86,7 @@ export interface CardPricingConfig {
   prices: Record<string, string>;
   disabledIds?: string[];
   deliveryNote?: string;
+  deliveryFee?: string;
 }
 
 export interface AppSettingsConfig {
@@ -120,7 +122,9 @@ export interface VisitorContact {
   createdAt: string;
 }
 
-export type OrderStatus = 'pending' | 'programmed' | 'shipped';
+export type OrderStatus = 'pending' | 'programmed' | 'shipped' | 'delivered' | 'cancelled';
+
+export type PaymentStatus = 'unpaid' | 'cash' | 'momo';
 
 export interface CardOrder {
   id: string;
@@ -130,6 +134,14 @@ export interface CardOrder {
   profileUrl: string;
   cardId: string;
   cardName: string;
+  quantity?: number;
+  unitPrice?: number;
+  deliveryFee?: number;
+  totalAmount?: number;
+  currency?: string;
+  paymentStatus?: PaymentStatus;
+  adminNote?: string;
+  deliveredAt?: string;
   logoUrl?: string;
   shippingName: string;
   phone: string;

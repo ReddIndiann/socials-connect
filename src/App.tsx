@@ -27,6 +27,7 @@ const DEFAULT_PRICING: CardPricingConfig = {
   },
   disabledIds: [],
   deliveryNote: 'No payment needed now — our team will confirm and you pay on delivery.',
+  deliveryFee: '0',
 };
 
 const DEFAULT_APP_SETTINGS: AppSettingsConfig = {
@@ -548,6 +549,7 @@ export function App() {
       prices: { ...DEFAULT_PRICING.prices, ...nextConfig.prices },
       disabledIds: Array.isArray(nextConfig.disabledIds) ? nextConfig.disabledIds : [],
       deliveryNote: (nextConfig.deliveryNote ?? '').trim() || DEFAULT_PRICING.deliveryNote,
+      deliveryFee: (nextConfig.deliveryFee ?? '0').trim() || '0',
     };
     await setDoc(doc(db, 'settings', 'pricing'), normalized);
     setPricingConfig(normalized);
@@ -684,8 +686,8 @@ export function App() {
     }
   };
 
-  const handleUpdateOrderStatus = async (id: string, status: OrderStatus) => {
-    const next = orders.map((o) => (o.id === id ? { ...o, status } : o));
+  const handleUpdateOrder = async (id: string, patch: Partial<CardOrder>) => {
+    const next = orders.map((o) => (o.id === id ? { ...o, ...patch } : o));
     setOrders(next);
     try {
       localStorage.setItem('taplink_orders', JSON.stringify(next));
@@ -693,12 +695,23 @@ export function App() {
       // ignore storage quota errors
     }
     try {
-      await updateDoc(doc(db, 'orders', id), { status });
+      const cleanedPatch = Object.fromEntries(
+        Object.entries(patch).filter(([, v]) => v !== undefined)
+      );
+      await updateDoc(doc(db, 'orders', id), cleanedPatch);
     } catch (err: unknown) {
       setOrdersError(
-        err instanceof Error ? err.message : 'Failed to update order status in Firestore.'
+        err instanceof Error ? err.message : 'Failed to update order in Firestore.'
       );
     }
+  };
+
+  const handleUpdateOrderStatus = async (id: string, status: OrderStatus) => {
+    const patch: Partial<CardOrder> = {
+      status,
+      ...(status === 'delivered' ? { deliveredAt: new Date().toLocaleDateString() } : {}),
+    };
+    await handleUpdateOrder(id, patch);
   };
 
   const handleDeleteOrder = async (id: string) => {
@@ -949,6 +962,7 @@ export function App() {
               savedHandle={savedHandle}
               hasUnsavedChanges={hasUnsavedChanges}
               products={nfcProducts}
+              pricingConfig={pricingConfig}
               disabledProductIds={pricingConfig.disabledIds || []}
               deliveryNote={pricingConfig.deliveryNote}
               appSettings={appSettings}
@@ -980,6 +994,7 @@ export function App() {
               onSavePricing={handleSavePricing}
               onSaveAppSettings={handleSaveAppSettings}
               onUpdateStatus={handleUpdateOrderStatus}
+              onUpdateOrder={handleUpdateOrder}
               onDeleteOrder={handleDeleteOrder}
               onBackToSite={() => {
                 if (typeof window !== 'undefined' && window.location.pathname === '/admin') {

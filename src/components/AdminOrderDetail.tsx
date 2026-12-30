@@ -3,6 +3,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
+  Banknote,
   Check,
   CheckCircle2,
   Clock,
@@ -14,15 +15,19 @@ import {
   Loader2,
   MapPin,
   MessageCircle,
+  PackageCheck,
   Phone,
   QrCode,
+  Save,
+  StickyNote,
   Trash2,
   Truck,
   User,
   Wifi,
+  XCircle,
 } from 'lucide-react';
 import { db } from '../firebase';
-import { CardOrder, OrderStatus, UserProfile } from '../types';
+import { CardOrder, OrderStatus, PaymentStatus, UserProfile } from '../types';
 import { AboutPage } from './PublicProfileView';
 
 interface AdminOrderDetailProps {
@@ -30,6 +35,7 @@ interface AdminOrderDetailProps {
   nfcBaseUrl?: string;
   onBack: () => void;
   onUpdateStatus: (id: string, status: OrderStatus) => void;
+  onUpdateOrder?: (id: string, patch: Partial<CardOrder>) => Promise<void> | void;
   onDeleteOrder?: (order: CardOrder) => void;
 }
 
@@ -59,12 +65,20 @@ const STEPS: {
     desc: 'Dispatched for pay-on-delivery',
     icon: Truck,
   },
+  {
+    id: 'delivered',
+    label: 'Delivered',
+    desc: 'Handed to customer',
+    icon: PackageCheck,
+  },
 ];
 
 const STATUS_STYLE: Record<OrderStatus, string> = {
   pending: 'bg-amber-50 text-amber-800 border-amber-200',
   programmed: 'bg-blue-50 text-blue-800 border-blue-200',
-  shipped: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  shipped: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  delivered: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  cancelled: 'bg-red-50 text-red-700 border-red-200',
 };
 
 function getProductionNfcUrl(
@@ -79,13 +93,10 @@ function getProductionNfcUrl(
   };
 }
 
-function getWhatsAppHref(phone: string, order: CardOrder): string | null {
+function buildWhatsAppHref(phone: string, text: string): string | null {
   const digits = phone.replace(/[^\d]/g, '');
   if (digits.length < 7) return null;
-  const text = encodeURIComponent(
-    `Hi ${order.shippingName}, this is eazzzyconnect confirming your ${order.cardName} order for @${order.handle}.`
-  );
-  return `https://wa.me/${digits}?text=${text}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
 export function AdminOrderDetail({
@@ -93,16 +104,73 @@ export function AdminOrderDetail({
   nfcBaseUrl,
   onBack,
   onUpdateStatus,
+  onUpdateOrder,
   onDeleteOrder,
 }: AdminOrderDetailProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [customerProfile, setCustomerProfile] = useState<UserProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [noteDraft, setNoteDraft] = useState(order.adminNote || '');
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteSaved, setNoteSaved] = useState(false);
+
+  useEffect(() => {
+    setNoteDraft(order.adminNote || '');
+  }, [order.id, order.adminNote]);
 
   const { url: nfcUrl, normalizedFromLocal } = getProductionNfcUrl(order, nfcBaseUrl);
   const stepIndex = STEPS.findIndex((s) => s.id === order.status);
-  const whatsAppHref = getWhatsAppHref(order.phone, order);
+  const qty = order.quantity && order.quantity > 1 ? order.quantity : 1;
+  const currency = order.currency || 'GH₵';
+  const totalText =
+    typeof order.totalAmount === 'number' && order.totalAmount > 0
+      ? `${currency} ${order.totalAmount.toLocaleString()}`
+      : order.cardName;
+  const paymentStatus: PaymentStatus = order.paymentStatus || 'unpaid';
+
+  const waTemplates = [
+    {
+      label: 'Confirm Order',
+      href: buildWhatsAppHref(
+        order.phone,
+        `Hi ${order.shippingName}, this is eazzzyconnect confirming your order for ${qty}× ${order.cardName} (@${order.handle}). Total on delivery: ${totalText}. Please confirm your delivery location: ${order.shippingAddress}.`
+      ),
+    },
+    {
+      label: 'Card Ready',
+      href: buildWhatsAppHref(
+        order.phone,
+        `Hi ${order.shippingName}, great news! Your eazzzyconnect NFC card (@${order.handle}) is programmed and ready for dispatch. When is a good time to deliver to ${order.shippingAddress}?`
+      ),
+    },
+    {
+      label: 'Out for Delivery',
+      href: buildWhatsAppHref(
+        order.phone,
+        `Hi ${order.shippingName}, your eazzzyconnect card is out for delivery today! Total payable on delivery (Cash or MoMo): ${totalText}. Our rider will call shortly.`
+      ),
+    },
+    {
+      label: 'Delivered',
+      href: buildWhatsAppHref(
+        order.phone,
+        `Thank you for choosing eazzzyconnect, ${order.shippingName}! Your NFC card for @${order.handle} is live. You can edit your links anytime at ${nfcUrl.replace(/\/\?u=.*/, '')}.`
+      ),
+    },
+  ].filter((t): t is { label: string; href: string } => Boolean(t.href));
+
+  const handleSaveNote = async () => {
+    if (!onUpdateOrder) return;
+    setSavingNote(true);
+    try {
+      await onUpdateOrder(order.id, { adminNote: noteDraft.trim() });
+      setNoteSaved(true);
+      setTimeout(() => setNoteSaved(false), 2000);
+    } finally {
+      setSavingNote(false);
+    }
+  };
 
   useEffect(() => {
     QRCode.toDataURL(nfcUrl, { width: 300, margin: 1 })
@@ -163,7 +231,9 @@ export function AdminOrderDetail({
       ? 'programmed'
       : order.status === 'programmed'
         ? 'shipped'
-        : null;
+        : order.status === 'shipped'
+          ? 'delivered'
+          : null;
 
   return (
     <div className="space-y-6">
@@ -213,12 +283,21 @@ export function AdminOrderDetail({
               className="inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1e293b] cursor-pointer"
             >
               <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              {nextStatus === 'programmed' ? 'Mark as Programmed' : 'Mark as Shipped'}
+              {nextStatus === 'programmed'
+                ? 'Mark as Programmed'
+                : nextStatus === 'shipped'
+                  ? 'Mark as Shipped'
+                  : 'Mark as Delivered'}
             </button>
+          ) : order.status === 'cancelled' ? (
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700">
+              <XCircle className="h-4 w-4 text-red-600" />
+              Order Cancelled
+            </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              Fulfillment Complete
+              Delivered{order.deliveredAt ? ` · ${order.deliveredAt}` : ''}
             </span>
           )}
         </div>
@@ -226,23 +305,37 @@ export function AdminOrderDetail({
 
       {/* Fulfillment Process Stepper */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-sm font-bold text-[#0f172a]">Fulfillment Process</h2>
             <p className="text-xs text-slate-500">
               Click any stage to update this order&apos;s fulfillment status in real time.
             </p>
           </div>
-          <span className="font-mono-tech text-[11px] font-semibold text-slate-500">
-            Step {stepIndex + 1} of {STEPS.length}
-          </span>
+          <div className="flex items-center gap-2">
+            {order.status !== 'cancelled' && order.status !== 'delivered' && (
+              <button
+                type="button"
+                onClick={() => onUpdateStatus(order.id, 'cancelled')}
+                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Cancel Order
+              </button>
+            )}
+            <span className="font-mono-tech text-[11px] font-semibold text-slate-500">
+              {order.status === 'cancelled'
+                ? 'Cancelled'
+                : `Step ${Math.max(1, stepIndex + 1)} of ${STEPS.length}`}
+            </span>
+          </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((step, idx) => {
             const Icon = step.icon;
-            const isCompleted = idx < stepIndex;
-            const isCurrent = idx === stepIndex;
+            const isCompleted = stepIndex >= 0 && idx < stepIndex;
+            const isCurrent = stepIndex >= 0 && idx === stepIndex;
             return (
               <button
                 key={step.id}
@@ -312,55 +405,158 @@ export function AdminOrderDetail({
               <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
                 <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
                   <CreditCard className="h-3.5 w-3.5" />
-                  Card Selection
+                  Card Selection &amp; Total
                 </p>
-                <p className="mt-1 text-sm font-semibold text-[#0f172a]">{order.cardName}</p>
-                <p className="mt-0.5 text-xs text-slate-500">Pay on Delivery</p>
+                <p className="mt-1 text-sm font-semibold text-[#0f172a]">
+                  {order.cardName}
+                  {qty > 1 ? ` × ${qty}` : ''}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {typeof order.totalAmount === 'number' && order.totalAmount > 0 ? (
+                    <>
+                      Total COD:{' '}
+                      <span className="font-mono-tech font-semibold text-[#0f172a]">
+                        {currency} {order.totalAmount.toLocaleString()}
+                      </span>
+                      {order.deliveryFee ? ` (incl. ${currency} ${order.deliveryFee} delivery)` : ''}
+                    </>
+                  ) : (
+                    'Pay on Delivery'
+                  )}
+                </p>
               </div>
             </div>
 
+            {/* Payment Collection Tracker */}
+            {onUpdateOrder && (
+              <div className="flex flex-col gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    <Banknote className="h-3.5 w-3.5" />
+                    Payment Status (COD)
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Mark how payment was collected upon delivery.
+                  </p>
+                </div>
+                <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+                  {(
+                    [
+                      ['unpaid', 'Unpaid'],
+                      ['cash', 'Paid · Cash'],
+                      ['momo', 'Paid · MoMo'],
+                    ] as Array<[PaymentStatus, string]>
+                  ).map(([val, label]) => {
+                    const active = paymentStatus === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => void onUpdateOrder(order.id, { paymentStatus: val })}
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? val === 'unpaid'
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-emerald-600 text-white'
+                            : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Phone + Quick Contact Actions */}
-            <div className="flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  <Phone className="h-3.5 w-3.5" />
-                  Phone Number
-                </p>
-                <p className="mt-1 text-sm font-semibold text-[#0f172a]">{order.phone}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => copyText('phone', order.phone)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  {copiedKey === 'phone' ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  {copiedKey === 'phone' ? 'Copied' : 'Copy'}
-                </button>
-                <a
-                  href={`tel:${order.phone}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                  Call
-                </a>
-                {whatsAppHref && (
-                  <a
-                    href={whatsAppHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+            <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    <Phone className="h-3.5 w-3.5" />
+                    Phone Number
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-[#0f172a]">{order.phone}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => copyText('phone', order.phone)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    WhatsApp
+                    {copiedKey === 'phone' ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copiedKey === 'phone' ? 'Copied' : 'Copy'}
+                  </button>
+                  <a
+                    href={`tel:${order.phone}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    Call
                   </a>
-                )}
+                </div>
               </div>
+
+              {waTemplates.length > 0 && (
+                <div className="border-t border-slate-200/70 pt-2.5">
+                  <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    1-Tap WhatsApp Updates
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {waTemplates.map((tpl) => (
+                      <a
+                        key={tpl.label}
+                        href={tpl.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <MessageCircle className="h-3 w-3" />
+                        {tpl.label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Internal Admin / Dispatch Note */}
+            {onUpdateOrder && (
+              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    <StickyNote className="h-3.5 w-3.5" />
+                    Internal Dispatch / Rider Note
+                  </label>
+                  {noteSaved && (
+                    <span className="text-[11px] font-semibold text-emerald-600">Saved!</span>
+                  )}
+                </div>
+                <textarea
+                  rows={2}
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  placeholder="e.g. Rider Kwesi dispatched 2pm, logo approved on WhatsApp…"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0f172a] outline-none focus:border-[#0f172a]"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={savingNote || noteDraft.trim() === (order.adminNote || '').trim()}
+                    onClick={() => void handleSaveNote()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f172a] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1e293b] disabled:opacity-40 cursor-pointer"
+                  >
+                    <Save className="h-3 w-3" />
+                    {savingNote ? 'Saving…' : 'Save Note'}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Delivery Address */}
             <div className="flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">

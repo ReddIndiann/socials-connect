@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import QRCode from 'qrcode';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, Copy, CreditCard, Download, Eye, Info, Layout, LifeBuoy, Link2, Loader2, Lock, Mail, MapPin, MessageCircle, Moon, Package, Pencil, Phone, Plus, QrCode, Save, Share2, Sun, Trash2, Upload, User, Users } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, Copy, CreditCard, Download, Eye, Info, Layout, LifeBuoy, Link2, Loader2, Lock, Mail, MapPin, MessageCircle, Minus, Moon, Package, PauseCircle, Pencil, Phone, Plus, QrCode, Save, Share2, Sun, Trash2, Upload, User, Users, X } from 'lucide-react';
 import { NFC_PRODUCTS, THEME_STYLES } from '../data/mockProfiles';
-import { AppSettingsConfig, CardOrder, NfcProduct, SocialLink, SocialPlatform, ThemeId, UserProfile, VisitorContact } from '../types';
+import { AppSettingsConfig, CardOrder, CardPricingConfig, NfcProduct, SocialLink, SocialPlatform, ThemeId, UserProfile, VisitorContact } from '../types';
 import {
   CropTarget,
   ImageCropModal,
@@ -13,6 +13,7 @@ import {
 } from './ImageCropModal';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META, SocialIcon } from './SocialIcon';
+import { downloadCsv } from '../utils/csv';
 import { isReservedHandle, normalizeAccentText } from '../utils/handles';
 
 interface ProfileBuilderProps {
@@ -20,6 +21,7 @@ interface ProfileBuilderProps {
   savedHandle?: string;
   hasUnsavedChanges?: boolean;
   products?: NfcProduct[];
+  pricingConfig?: CardPricingConfig;
   disabledProductIds?: string[];
   deliveryNote?: string;
   appSettings?: AppSettingsConfig;
@@ -58,6 +60,7 @@ export function ProfileBuilder({
   savedHandle = '',
   hasUnsavedChanges = false,
   products = NFC_PRODUCTS,
+  pricingConfig,
   disabledProductIds = [],
   deliveryNote,
   appSettings,
@@ -77,6 +80,9 @@ export function ProfileBuilder({
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
   const [cardLogoUrl, setCardLogoUrl] = useState<string>('');
+  const [orderQuantity, setOrderQuantity] = useState<number>(1);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [uploadingTarget, setUploadingTarget] = useState<CropTarget | null>(null);
   const [photoError, setPhotoError] = useState('');
   const [pendingCrop, setPendingCrop] = useState<{
@@ -375,6 +381,15 @@ export function ProfileBuilder({
     setOrderError('');
     setOrderSubmitting(true);
     const product = products.find((p) => p.id === selectedCardId) ?? products[0];
+    const currency = (pricingConfig?.currency || 'GH₵').trim() || 'GH₵';
+    const rawUnitPrice =
+      pricingConfig?.prices?.[product.id] ?? product.price.replace(/[^0-9.]/g, '');
+    const unitPrice = Number.parseFloat(rawUnitPrice.replace(/,/g, '')) || 0;
+    const deliveryFee =
+      Number.parseFloat((pricingConfig?.deliveryFee || '0').replace(/,/g, '')) || 0;
+    const qty = Math.max(1, Math.min(20, Math.round(orderQuantity)));
+    const totalAmount = unitPrice * qty + deliveryFee;
+
     try {
       await onRequestCard({
         handle: profile.handle || 'username',
@@ -382,6 +397,12 @@ export function ProfileBuilder({
         profileUrl: nfcUrl,
         cardId: product.id,
         cardName: `${product.name} (${product.price})`,
+        quantity: qty,
+        unitPrice,
+        deliveryFee,
+        totalAmount,
+        currency,
+        paymentStatus: 'unpaid',
         ...(selectedCardId === 'custom-logo' && cardLogoUrl ? { logoUrl: cardLogoUrl } : {}),
         shippingName: shippingName.trim(),
         phone: phone.trim(),
@@ -389,6 +410,7 @@ export function ProfileBuilder({
       });
       setOrderSubmitted(true);
       setShowExtraOrderForm(false);
+      setOrderQuantity(1);
       setPhone('');
       setShippingAddress('');
       setCardLogoUrl('');
@@ -401,6 +423,18 @@ export function ProfileBuilder({
       );
     } finally {
       setOrderSubmitting(false);
+    }
+  };
+
+  const handleCancelPendingOrder = async (orderId: string) => {
+    setCancellingOrderId(orderId);
+    try {
+      await updateDoc(doc(db, 'orders', orderId), { status: 'cancelled' });
+      setConfirmCancelOrderId(null);
+    } catch {
+      setOrderError('Could not cancel this order. It may already be in progress.');
+    } finally {
+      setCancellingOrderId(null);
     }
   };
 
@@ -1052,6 +1086,24 @@ export function ProfileBuilder({
                     />
                   </label>
 
+                  <label className="flex items-center justify-between rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5 cursor-pointer">
+                    <div>
+                      <p className="flex items-center gap-1.5 text-xs font-medium text-amber-950">
+                        <PauseCircle className="h-3.5 w-3.5 text-amber-600" />
+                        Pause my public page (Lost Card Protection)
+                      </p>
+                      <p className="text-[11px] text-amber-900/80">
+                        Temporarily hides your phone, links, and bio if you misplace your NFC card.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profile.isPaused)}
+                      onChange={(e) => updateField('isPaused', e.target.checked)}
+                      className="h-4 w-4 accent-amber-600"
+                    />
+                  </label>
+
                   <div>
                     <div className="mb-1.5 flex items-center justify-between">
                       <label className="block text-xs font-medium text-[#525252]">
@@ -1589,27 +1641,44 @@ export function ProfileBuilder({
                     ) : (
                       <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-slate-50/40">
                         {myOrders.map((ord) => {
-                          const steps = ['Received', 'Card Ready', 'Out for Delivery'];
+                          const steps = ['Received', 'Card Ready', 'Out for Delivery', 'Delivered'];
+                          const isCancelled = ord.status === 'cancelled';
                           const currentIdx =
-                            ord.status === 'shipped' ? 2 : ord.status === 'programmed' ? 1 : 0;
+                            ord.status === 'delivered'
+                              ? 3
+                              : ord.status === 'shipped'
+                                ? 2
+                                : ord.status === 'programmed'
+                                  ? 1
+                                  : 0;
                           const statusLabel =
-                            ord.status === 'shipped'
-                              ? 'Out for Delivery'
-                              : ord.status === 'programmed'
-                                ? 'Card Ready'
-                                : 'Order Received';
+                            ord.status === 'cancelled'
+                              ? 'Cancelled'
+                              : ord.status === 'delivered'
+                                ? 'Delivered'
+                                : ord.status === 'shipped'
+                                  ? 'Out for Delivery'
+                                  : ord.status === 'programmed'
+                                    ? 'Card Ready'
+                                    : 'Order Received';
                           const statusBadge =
-                            ord.status === 'shipped'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : ord.status === 'programmed'
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200';
+                            ord.status === 'cancelled'
+                              ? 'bg-red-50 text-red-700 border-red-200'
+                              : ord.status === 'delivered'
+                                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                : ord.status === 'shipped'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : ord.status === 'programmed'
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200';
                           const cardSwatch =
                             ord.cardId === 'plain-black'
                               ? 'bg-zinc-900 text-white border-zinc-800'
                               : ord.cardId === 'custom-logo'
                                 ? 'bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-blue-500'
                                 : 'bg-white text-slate-700 border-slate-200';
+                          const qty = ord.quantity && ord.quantity > 1 ? ord.quantity : 1;
+                          const currency = ord.currency || pricingConfig?.currency || 'GH₵';
 
                           return (
                             <div key={ord.id} className="p-4 sm:p-5 space-y-4">
@@ -1632,84 +1701,128 @@ export function ProfileBuilder({
                                   <div className="min-w-0">
                                     <p className="truncate text-sm font-bold text-[#0f172a]">
                                       {ord.cardName}
+                                      {qty > 1 ? ` × ${qty}` : ''}
                                     </p>
                                     <p className="text-[11px] text-slate-500">
                                       Order #{ord.id.slice(-6)} · {ord.createdAt}
+                                      {typeof ord.totalAmount === 'number' && ord.totalAmount > 0
+                                        ? ` · Total: ${currency} ${ord.totalAmount.toLocaleString()}`
+                                        : ''}
                                     </p>
                                   </div>
                                 </div>
 
-                                <span
-                                  className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${statusBadge}`}
-                                >
-                                  {statusLabel}
-                                </span>
-                              </div>
-
-                              {/* Row 2: Clean connected progress track (not clickable buttons) */}
-                              <div className="pt-1">
-                                <div className="relative flex items-center justify-between">
-                                  {/* Background line */}
-                                  <div className="absolute left-0 right-0 top-2.5 h-0.5 bg-slate-200" />
-                                  {/* Active progress line */}
-                                  <div
-                                    className="absolute left-0 top-2.5 h-0.5 bg-[#0f172a] transition-all duration-300"
-                                    style={{ width: `${(currentIdx / (steps.length - 1)) * 100}%` }}
-                                  />
-                                  {steps.map((label, idx) => {
-                                    const reached = idx <= currentIdx;
-                                    const isCurrent = idx === currentIdx;
-                                    return (
-                                      <div
-                                        key={label}
-                                        className={`relative z-10 flex flex-col ${idx === 0
-                                          ? 'items-start'
-                                          : idx === steps.length - 1
-                                            ? 'items-end'
-                                            : 'items-center'
-                                          }`}
-                                      >
-                                        <span
-                                          className={`flex h-5 w-5 items-center justify-center rounded-full border-2 transition ${reached
-                                            ? 'border-[#0f172a] bg-[#0f172a] text-white'
-                                            : 'border-slate-300 bg-white text-transparent'
-                                            }`}
-                                        >
-                                          {idx < currentIdx ? (
-                                            <Check className="h-3 w-3" />
-                                          ) : (
-                                            <span
-                                              className={`h-1.5 w-1.5 rounded-full ${isCurrent ? 'bg-white' : 'bg-transparent'
-                                                }`}
-                                            />
-                                          )}
-                                        </span>
-                                        <span
-                                          className={`mt-1.5 text-[11px] font-medium ${reached ? 'text-[#0f172a]' : 'text-slate-400'
-                                            }`}
-                                        >
-                                          {label}
-                                        </span>
-                                      </div>
-                                    );
-                                  })}
+                                <div className="flex items-center gap-2">
+                                  {ord.paymentStatus && ord.paymentStatus !== 'unpaid' && (
+                                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-700">
+                                      Paid · {ord.paymentStatus}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${statusBadge}`}
+                                  >
+                                    {statusLabel}
+                                  </span>
                                 </div>
                               </div>
 
-                              {/* Row 3: Compact delivery metadata */}
-                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                                <span className="inline-flex items-center gap-1.5">
-                                  <User className="h-3.5 w-3.5 text-slate-400" />
-                                  {ord.shippingName}
-                                </span>
-                                <span className="inline-flex items-center gap-1.5">
-                                  <Phone className="h-3.5 w-3.5 text-slate-400" />
-                                  {ord.phone}
-                                </span>
-                                <span className="inline-flex items-center gap-1.5">
-                                  <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                                  {ord.shippingAddress}
-                                </span>
+                              {/* Row 2: Clean connected progress track (hidden when cancelled) */}
+                              {!isCancelled && (
+                                <div className="pt-1">
+                                  <div className="relative flex items-center justify-between">
+                                    <div className="absolute left-0 right-0 top-2.5 h-0.5 bg-slate-200" />
+                                    <div
+                                      className="absolute left-0 top-2.5 h-0.5 bg-[#0f172a] transition-all duration-300"
+                                      style={{ width: `${(currentIdx / (steps.length - 1)) * 100}%` }}
+                                    />
+                                    {steps.map((label, idx) => {
+                                      const reached = idx <= currentIdx;
+                                      const isCurrent = idx === currentIdx;
+                                      return (
+                                        <div
+                                          key={label}
+                                          className={`relative z-10 flex flex-col ${idx === 0
+                                            ? 'items-start'
+                                            : idx === steps.length - 1
+                                              ? 'items-end'
+                                              : 'items-center'
+                                            }`}
+                                        >
+                                          <span
+                                            className={`flex h-5 w-5 items-center justify-center rounded-full border-2 transition ${reached
+                                              ? 'border-[#0f172a] bg-[#0f172a] text-white'
+                                              : 'border-slate-300 bg-white text-transparent'
+                                              }`}
+                                          >
+                                            {idx < currentIdx || ord.status === 'delivered' ? (
+                                              <Check className="h-3 w-3" />
+                                            ) : (
+                                              <span
+                                                className={`h-1.5 w-1.5 rounded-full ${isCurrent ? 'bg-white' : 'bg-transparent'
+                                                  }`}
+                                              />
+                                            )}
+                                          </span>
+                                          <span
+                                            className={`mt-1.5 text-[10px] sm:text-[11px] font-medium ${reached ? 'text-[#0f172a]' : 'text-slate-400'
+                                              }`}
+                                          >
+                                            {label}
+                                          </span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Row 3: Compact delivery metadata + cancel option while pending */}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <User className="h-3.5 w-3.5 text-slate-400" />
+                                    {ord.shippingName}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Phone className="h-3.5 w-3.5 text-slate-400" />
+                                    {ord.phone}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                                    {ord.shippingAddress}
+                                  </span>
+                                </div>
+
+                                {ord.status === 'pending' && (
+                                  confirmCancelOrderId === ord.id ? (
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={cancellingOrderId === ord.id}
+                                        onClick={() => void handleCancelPendingOrder(ord.id)}
+                                        className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+                                      >
+                                        {cancellingOrderId === ord.id ? 'Cancelling…' : 'Confirm cancel'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmCancelOrderId(null)}
+                                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                      >
+                                        Keep
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmCancelOrderId(ord.id)}
+                                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                                    >
+                                      <X className="h-3 w-3" />
+                                      Cancel order
+                                    </button>
+                                  )
+                                )}
                               </div>
                             </div>
                           );
@@ -1941,6 +2054,78 @@ export function ProfileBuilder({
                         />
                       </div>
 
+                      {(() => {
+                        const selectedProd =
+                          products.find((p) => p.id === selectedCardId) ?? products[0];
+                        const currency = (pricingConfig?.currency || 'GH₵').trim() || 'GH₵';
+                        const rawUnit =
+                          pricingConfig?.prices?.[selectedProd.id] ??
+                          selectedProd.price.replace(/[^0-9.]/g, '');
+                        const unit = Number.parseFloat(rawUnit.replace(/,/g, '')) || 0;
+                        const fee =
+                          Number.parseFloat((pricingConfig?.deliveryFee || '0').replace(/,/g, '')) ||
+                          0;
+                        const total = unit * orderQuantity + fee;
+                        return (
+                          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-3">
+                            <div className="flex items-center justify-between gap-3">
+                              <div>
+                                <p className="text-xs font-semibold text-[#0f172a]">Quantity</p>
+                                <p className="text-[11px] text-slate-500">
+                                  Need extra cards for yourself or team?
+                                </p>
+                              </div>
+                              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setOrderQuantity((q) => Math.max(1, q - 1))}
+                                  disabled={orderQuantity <= 1}
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                                  aria-label="Decrease quantity"
+                                >
+                                  <Minus className="h-3.5 w-3.5" />
+                                </button>
+                                <span className="w-7 text-center font-mono-tech text-xs font-bold text-[#0f172a]">
+                                  {orderQuantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setOrderQuantity((q) => Math.min(20, q + 1))}
+                                  disabled={orderQuantity >= 20}
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                                  aria-label="Increase quantity"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="border-t border-slate-200/80 pt-2.5 space-y-1 text-xs">
+                              <div className="flex items-center justify-between text-slate-600">
+                                <span>
+                                  {selectedProd.name} × {orderQuantity}
+                                </span>
+                                <span className="font-mono-tech">
+                                  {currency} {(unit * orderQuantity).toLocaleString()}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between text-slate-600">
+                                <span>Delivery</span>
+                                <span className="font-mono-tech">
+                                  {fee > 0 ? `${currency} ${fee.toLocaleString()}` : 'Free / Confirmed on call'}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between pt-1 text-sm font-bold text-[#0f172a]">
+                                <span>Total (Pay on Delivery)</span>
+                                <span className="font-mono-tech">
+                                  {currency} {total.toLocaleString()}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
                       <button
                         type="submit"
                         disabled={orderSubmitting}
@@ -1970,9 +2155,33 @@ export function ProfileBuilder({
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 font-mono-tech text-xs font-semibold text-slate-600">
-                    {visitorContacts.length} {visitorContacts.length === 1 ? 'contact' : 'contacts'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-slate-100 px-3 py-1 font-mono-tech text-xs font-semibold text-slate-600">
+                      {visitorContacts.length} {visitorContacts.length === 1 ? 'contact' : 'contacts'}
+                    </span>
+                    {visitorContacts.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadCsv(
+                            `${profile.handle || 'eazzzyconnect'}-contacts.csv`,
+                            ['Name', 'Phone', 'Email', 'Note', 'Date'],
+                            visitorContacts.map((c) => [
+                              c.name,
+                              c.phone,
+                              c.email || '',
+                              c.note || '',
+                              c.createdAt,
+                            ])
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-[#0f172a] hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Export CSV
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {!profile.allowContactBack && (
@@ -2076,6 +2285,12 @@ export function ProfileBuilder({
                     <span className="font-mono-tech text-[10px] tracking-widest uppercase text-slate-500">
                       Live Preview
                     </span>
+                    {profile.isPaused && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                        <PauseCircle className="h-3 w-3" />
+                        Page Paused
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={handleCopyUrl}

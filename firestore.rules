@@ -96,12 +96,21 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.status == 'pending'
+        && (!('quantity' in request.resource.data) || (request.resource.data.quantity is int && request.resource.data.quantity >= 1 && request.resource.data.quantity <= 50))
         && request.resource.data.shippingName is string && request.resource.data.shippingName.size() <= 120
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 40
         && request.resource.data.shippingAddress is string && request.resource.data.shippingAddress.size() <= 300;
       allow read: if isAdmin()
         || (isSignedIn() && resource.data.ownerId == request.auth.uid);
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (
+          isSignedIn() &&
+          resource.data.ownerId == request.auth.uid &&
+          resource.data.status == 'pending' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          request.resource.data.status == 'cancelled'
+        );
+      allow delete: if isAdmin();
     }
 
     // Private admin allowlist (readable & writable by admins only)

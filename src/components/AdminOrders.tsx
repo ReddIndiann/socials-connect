@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   CreditCard,
+  Download,
   ExternalLink,
   Image as ImageIcon,
   LifeBuoy,
@@ -13,6 +14,7 @@ import {
   Mail,
   MapPin,
   Package,
+  PauseCircle,
   Phone,
   Plus,
   Save,
@@ -25,7 +27,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { NFC_PRODUCTS } from '../data/mockProfiles';
 import { getInitials } from './ImageCropModal';
@@ -44,6 +46,7 @@ import {
 import { AdminOrderDetail } from './AdminOrderDetail';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META } from './SocialIcon';
+import { downloadCsv } from '../utils/csv';
 import { isReservedHandle, normalizeAccentText } from '../utils/handles';
 
 interface AdminOrdersProps {
@@ -57,6 +60,7 @@ interface AdminOrdersProps {
   onSavePricing: (config: CardPricingConfig) => Promise<void>;
   onSaveAppSettings: (settings: AppSettingsConfig) => Promise<void>;
   onUpdateStatus: (id: string, status: OrderStatus) => void;
+  onUpdateOrder?: (id: string, patch: Partial<CardOrder>) => Promise<void> | void;
   onDeleteOrder?: (id: string) => Promise<void> | void;
   onBackToSite: () => void;
   onLogout: () => void;
@@ -65,13 +69,17 @@ interface AdminOrdersProps {
 const STATUS_STYLE: Record<OrderStatus, string> = {
   pending: 'bg-amber-50 text-amber-800 border-amber-200',
   programmed: 'bg-blue-50 text-blue-800 border-blue-200',
-  shipped: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  shipped: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  delivered: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  cancelled: 'bg-red-50 text-red-700 border-red-200',
 };
 
 const STATUS_CONFIRM_NOTE: Record<OrderStatus, string> = {
   pending: 'Move this order back to Pending (awaiting NFC programming)?',
   programmed: 'Confirm the NFC link has been written and the card artwork is ready?',
   shipped: 'Confirm this card has been dispatched for pay-on-delivery?',
+  delivered: 'Confirm the customer received this card? Remember to mark Payment Status (Cash or MoMo) as well.',
+  cancelled: 'Cancel this card order? It will remain in history marked as Cancelled.',
 };
 
 function canvasToBoundedJpeg(
@@ -99,6 +107,7 @@ export function AdminOrders({
   onSavePricing,
   onSaveAppSettings,
   onUpdateStatus,
+  onUpdateOrder,
   onDeleteOrder,
   onBackToSite,
   onLogout,
@@ -112,6 +121,7 @@ export function AdminOrders({
     nextStatus: OrderStatus;
   } | null>(null);
   const [pendingDeleteOrder, setPendingDeleteOrder] = useState<CardOrder | null>(null);
+  const [pendingDeleteProfile, setPendingDeleteProfile] = useState<UserProfile | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
 
   const requestStatusChange = (order: CardOrder, nextStatus: OrderStatus) => {
@@ -131,6 +141,18 @@ export function AdminOrders({
     setPendingDeleteOrder(null);
     setSelectedOrderId(null);
     await onDeleteOrder(id);
+  };
+
+  const confirmDeleteProfile = async () => {
+    if (!pendingDeleteProfile) return;
+    const handle = pendingDeleteProfile.handle;
+    setPendingDeleteProfile(null);
+    try {
+      await deleteDoc(doc(db, 'profiles', handle));
+      setAllProfiles((prev) => prev.filter((p) => p.handle !== handle));
+    } catch (err: unknown) {
+      setProfilesError(err instanceof Error ? err.message : 'Failed to delete profile.');
+    }
   };
   const [orderSearch, setOrderSearch] = useState('');
   const [allProfiles, setAllProfiles] = useState<UserProfile[]>([]);
@@ -157,6 +179,7 @@ export function AdminOrders({
   const [priceCurrency, setPriceCurrency] = useState(pricingConfig.currency || 'GH₵');
   const [priceMap, setPriceMap] = useState<Record<string, string>>(pricingConfig.prices);
   const [disabledIds, setDisabledIds] = useState<string[]>(pricingConfig.disabledIds || []);
+  const [deliveryFee, setDeliveryFee] = useState(pricingConfig.deliveryFee || '0');
   const [deliveryNote, setDeliveryNote] = useState(
     pricingConfig.deliveryNote || 'No payment needed now — our team will confirm and you pay on delivery.'
   );
@@ -174,6 +197,7 @@ export function AdminOrders({
     setPriceCurrency(pricingConfig.currency || 'GH₵');
     setPriceMap(pricingConfig.prices);
     setDisabledIds(pricingConfig.disabledIds || []);
+    setDeliveryFee(pricingConfig.deliveryFee || '0');
     setDeliveryNote(
       pricingConfig.deliveryNote || 'No payment needed now — our team will confirm and you pay on delivery.'
     );
@@ -198,6 +222,7 @@ export function AdminOrders({
         currency: priceCurrency.trim() || 'GH₵',
         prices: priceMap,
         disabledIds,
+        deliveryFee: deliveryFee.trim() || '0',
         deliveryNote: deliveryNote.trim(),
       });
       setPricingSaved(true);
@@ -335,6 +360,22 @@ export function AdminOrders({
   const pendingCount = orders.filter((o) => o.status === 'pending').length;
   const programmedCount = orders.filter((o) => o.status === 'programmed').length;
   const shippedCount = orders.filter((o) => o.status === 'shipped').length;
+  const deliveredCount = orders.filter((o) => o.status === 'delivered').length;
+  const cancelledCount = orders.filter((o) => o.status === 'cancelled').length;
+
+  const getOrderAmount = (o: CardOrder): number => {
+    if (typeof o.totalAmount === 'number' && o.totalAmount > 0) return o.totalAmount;
+    const match = o.cardName.match(/([0-9][0-9.,]*)/);
+    const parsed = match ? Number.parseFloat(match[1].replace(/,/g, '')) : 0;
+    return (Number.isFinite(parsed) ? parsed : 0) * (o.quantity || 1);
+  };
+  const collectedRevenue = orders
+    .filter((o) => o.status !== 'cancelled' && (o.paymentStatus === 'cash' || o.paymentStatus === 'momo'))
+    .reduce((sum, o) => sum + getOrderAmount(o), 0);
+  const pendingCodAmount = orders
+    .filter((o) => o.status !== 'cancelled' && (!o.paymentStatus || o.paymentStatus === 'unpaid'))
+    .reduce((sum, o) => sum + getOrderAmount(o), 0);
+  const revenueCurrency = pricingConfig.currency || 'GH₵';
   const openSupportCount = supportMessages.filter((m) => m.status === 'open').length;
   const filteredSupport = supportMessages.filter((m) =>
     supportFilter === 'all' ? true : m.status === supportFilter
@@ -527,6 +568,7 @@ export function AdminOrders({
                       'custom-logo': '250',
                     });
                     setDisabledIds([]);
+                    setDeliveryFee('0');
                     setDeliveryNote(
                       'No payment needed now — our team will confirm and you pay on delivery.'
                     );
@@ -543,7 +585,7 @@ export function AdminOrders({
                 </div>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-4">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
                     Currency Symbol
@@ -554,6 +596,19 @@ export function AdminOrders({
                     onChange={(e) => setPriceCurrency(e.target.value)}
                     placeholder="GH₵"
                     maxLength={8}
+                    className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-sm font-semibold text-[#021849] outline-none focus:border-[#021849]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#4A5D7A]">
+                    Delivery Fee ({priceCurrency.trim() || 'GH₵'})
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={deliveryFee}
+                    onChange={(e) => setDeliveryFee(e.target.value.replace(/[^0-9.,]/g, ''))}
+                    placeholder="0"
                     className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2 text-sm font-semibold text-[#021849] outline-none focus:border-[#021849]"
                   />
                 </div>
@@ -1075,16 +1130,37 @@ export function AdminOrders({
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="font-display text-sm font-bold text-[#021849] truncate">
-                            {p.displayName || p.handle}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-display text-sm font-bold text-[#021849] truncate">
+                              {p.displayName || p.handle}
+                            </p>
+                            {p.ownerId ? (
+                              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                Claimed
+                              </span>
+                            ) : p.ownerEmail ? (
+                              <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                                Invited: {p.ownerEmail}
+                              </span>
+                            ) : (
+                              <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                Unclaimed
+                              </span>
+                            )}
+                            {p.isPaused && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                <PauseCircle className="h-3 w-3" />
+                                Paused
+                              </span>
+                            )}
+                          </div>
                           <p className="font-mono-tech text-[11px] text-[#4A5D7A] truncate">
                             @{p.handle} · {p.nfcTaps ?? 0} taps · {p.links?.length ?? 0} links
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleCopy(p.handle, url)}
@@ -1120,6 +1196,15 @@ export function AdminOrders({
                         >
                           Open <ExternalLink className="h-3.5 w-3.5" />
                         </a>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteProfile(p)}
+                          className="inline-flex items-center justify-center rounded-xl border border-red-200 bg-white p-2 text-red-600 hover:bg-red-50 cursor-pointer"
+                          aria-label={`Delete @${p.handle}`}
+                          title="Delete profile"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
                   );
@@ -1546,6 +1631,7 @@ export function AdminOrders({
             nfcBaseUrl={appSettings.nfcBaseUrl}
             onBack={() => setSelectedOrderId(null)}
             onUpdateStatus={(_id, nextStatus) => requestStatusChange(selectedOrder, nextStatus)}
+            onUpdateOrder={onUpdateOrder}
             onDeleteOrder={onDeleteOrder ? (ord) => setPendingDeleteOrder(ord) : undefined}
           />
         ) : (
@@ -1557,21 +1643,83 @@ export function AdminOrders({
                   Card Orders
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
-                  Review NFC card enquiries, program links, download logos &amp; QR codes, and track fulfillment.
+                  Review NFC card enquiries, program links, collect COD payments, and export dispatch sheets.
                 </p>
               </div>
-              <span className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-white px-3 py-1 font-mono-tech text-xs font-semibold text-slate-600">
-                {orders.length} total {orders.length === 1 ? 'order' : 'orders'}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {filteredOrders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadCsv(
+                        `eazzzyconnect-orders-${statusFilter}.csv`,
+                        [
+                          'Order ID',
+                          'Date',
+                          'Customer',
+                          'Handle',
+                          'Phone',
+                          'Delivery Address',
+                          'Card',
+                          'Qty',
+                          'Total',
+                          'Status',
+                          'Payment',
+                          'Note',
+                        ],
+                        filteredOrders.map((o) => [
+                          `#${o.id.slice(-6)}`,
+                          o.createdAt,
+                          o.shippingName,
+                          `@${o.handle}`,
+                          o.phone,
+                          o.shippingAddress,
+                          o.cardName,
+                          o.quantity || 1,
+                          `${o.currency || revenueCurrency} ${getOrderAmount(o)}`,
+                          o.status,
+                          o.paymentStatus || 'unpaid',
+                          o.adminNote || '',
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0f172a] hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export CSV ({filteredOrders.length})
+                  </button>
+                )}
+                <span className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 font-mono-tech text-xs font-semibold text-slate-600">
+                  {orders.length} total
+                </span>
+              </div>
+            </div>
+
+            {/* Revenue & COD Summary */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4">
+                <span className="text-xs font-semibold text-emerald-800">Collected Revenue (Paid)</span>
+                <p className="mt-1 font-display text-2xl font-bold text-emerald-950">
+                  {revenueCurrency} {collectedRevenue.toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4">
+                <span className="text-xs font-semibold text-amber-800">Pending Pay-on-Delivery (Unpaid)</span>
+                <p className="mt-1 font-display text-2xl font-bold text-amber-950">
+                  {revenueCurrency} {pendingCodAmount.toLocaleString()}
+                </p>
+              </div>
             </div>
 
             {/* Clickable Status Filter Stats */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {[
-                { id: 'all' as const, label: 'All Orders', count: orders.length, dot: 'bg-slate-400' },
+                { id: 'all' as const, label: 'All', count: orders.length, dot: 'bg-slate-400' },
                 { id: 'pending' as const, label: 'Pending', count: pendingCount, dot: 'bg-amber-500' },
                 { id: 'programmed' as const, label: 'Programmed', count: programmedCount, dot: 'bg-blue-500' },
                 { id: 'shipped' as const, label: 'Shipped', count: shippedCount, dot: 'bg-emerald-500' },
+                { id: 'delivered' as const, label: 'Delivered', count: deliveredCount, dot: 'bg-emerald-700' },
+                { id: 'cancelled' as const, label: 'Cancelled', count: cancelledCount, dot: 'bg-red-500' },
               ].map((stat) => {
                 const active = statusFilter === stat.id;
                 return (
@@ -1695,6 +1843,16 @@ export function AdminOrders({
                               >
                                 {order.status}
                               </span>
+                              {order.paymentStatus && order.paymentStatus !== 'unpaid' && (
+                                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-700">
+                                  Paid · {order.paymentStatus}
+                                </span>
+                              )}
+                              {order.quantity && order.quantity > 1 && (
+                                <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono-tech text-[10px] font-semibold text-slate-700">
+                                  ×{order.quantity}
+                                </span>
+                              )}
                               {order.logoUrl && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 border border-indigo-100">
                                   <ImageIcon className="h-3 w-3" />
@@ -1888,6 +2046,68 @@ export function AdminOrders({
               <button
                 type="button"
                 onClick={() => void confirmDeleteOrder()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete Permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Delete Profile Confirmation Modal */}
+      {pendingDeleteProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm delete profile"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-red-600 border border-red-200">
+                  <Trash2 className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#0f172a]">
+                    Delete Profile?
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {pendingDeleteProfile.displayName || pendingDeleteProfile.handle} · @
+                    {pendingDeleteProfile.handle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingDeleteProfile(null)}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                aria-label="Close confirmation"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-4 text-xs leading-relaxed text-slate-600">
+              This permanently removes{' '}
+              <span className="font-mono-tech font-semibold text-slate-800">
+                @{pendingDeleteProfile.handle}
+              </span>{' '}
+              from Firestore. Any physical NFC card programmed to this handle will show an unclaimed page until re-created.
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteProfile(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmDeleteProfile()}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
