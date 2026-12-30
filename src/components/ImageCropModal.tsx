@@ -165,7 +165,13 @@ export function ImageCropModal({
       ctx.fillRect(0, 0, outW, outH);
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      const maxBytes = isAvatar ? 220_000 : 340_000;
+      let quality = 0.82;
+      let dataUrl = canvas.toDataURL('image/jpeg', quality);
+      while (dataUrl.length > maxBytes && quality > 0.45) {
+        quality = Math.max(0.45, +(quality - 0.1).toFixed(2));
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
       setSaving(false);
       onConfirm(dataUrl);
     };

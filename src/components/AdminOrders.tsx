@@ -74,6 +74,20 @@ const STATUS_CONFIRM_NOTE: Record<OrderStatus, string> = {
   shipped: 'Confirm this card has been dispatched for pay-on-delivery?',
 };
 
+function canvasToBoundedJpeg(
+  canvas: HTMLCanvasElement,
+  maxBytes = 320_000,
+  initialQuality = 0.82
+): string {
+  let quality = initialQuality;
+  let dataUrl = canvas.toDataURL('image/jpeg', quality);
+  while (dataUrl.length > maxBytes && quality > 0.45) {
+    quality = Math.max(0.45, +(quality - 0.1).toFixed(2));
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+  }
+  return dataUrl;
+}
+
 export function AdminOrders({
   orders,
   ordersLoading = false,
@@ -1194,26 +1208,30 @@ export function AdminOrders({
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = '';
                         if (!file) return;
                         const reader = new FileReader();
                         reader.onload = () => {
                           if (typeof reader.result !== 'string') return;
                           const img = new Image();
                           img.onload = () => {
-                            const size = 320;
+                            const size = 400;
                             const canvas = document.createElement('canvas');
                             canvas.width = size;
                             canvas.height = size;
                             const ctx = canvas.getContext('2d');
                             if (!ctx) return;
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, size, size);
                             const min = Math.min(img.width, img.height);
                             const sx = (img.width - min) / 2;
                             const sy = (img.height - min) / 2;
                             ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
                             setDraft((prev) => ({
                               ...prev,
-                              avatarUrl: canvas.toDataURL('image/jpeg', 0.8),
+                              avatarUrl: canvasToBoundedJpeg(canvas, 200_000, 0.82),
                             }));
+                            setSaveError('');
                           };
                           img.src = reader.result;
                         };
@@ -1240,14 +1258,33 @@ export function AdminOrders({
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = '';
                         if (!file) return;
                         const reader = new FileReader();
                         reader.onload = () => {
                           if (typeof reader.result !== 'string') return;
-                          setDraft((prev) => ({
-                            ...prev,
-                            coverUrl: reader.result as string,
-                          }));
+                          const img = new Image();
+                          img.onload = () => {
+                            const maxW = 1200;
+                            const maxH = 600;
+                            const scale = Math.min(1, maxW / img.width, maxH / img.height);
+                            const w = Math.max(1, Math.round(img.width * scale));
+                            const h = Math.max(1, Math.round(img.height * scale));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            if (!ctx) return;
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, w, h);
+                            ctx.drawImage(img, 0, 0, w, h);
+                            setDraft((prev) => ({
+                              ...prev,
+                              coverUrl: canvasToBoundedJpeg(canvas, 320_000, 0.8),
+                            }));
+                            setSaveError('');
+                          };
+                          img.src = reader.result;
                         };
                         reader.readAsDataURL(file);
                       }}
