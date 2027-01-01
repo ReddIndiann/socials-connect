@@ -335,7 +335,7 @@ export function OnboardingWizard({
                 </label>
                 <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 focus-within:border-[#2563eb] focus-within:bg-white">
                   <span className="text-xs font-medium text-slate-400 select-none">
-                    eazzzyconnect.io/
+                    eazzzyconnect.com/
                   </span>
                   <input
                     type="text"
@@ -744,7 +744,7 @@ export function OnboardingWizard({
                   {/* Preview top bar: live URL + Mobile/Web switcher */}
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="truncate rounded-full border border-slate-200 bg-white px-3 py-1 font-mono-tech text-[11px] text-slate-600">
-                      eazzzyconnect.io/{profile.handle || 'you'}
+                      eazzzyconnect.com/{profile.handle || 'you'}
                     </span>
                     <div className="inline-flex items-center rounded-full border border-slate-200 bg-white p-0.5">
                       <button

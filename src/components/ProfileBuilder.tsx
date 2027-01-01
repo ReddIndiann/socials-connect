@@ -327,7 +327,7 @@ export function ProfileBuilder({
 
   const configuredOrigin = (
     appSettings?.nfcBaseUrl ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://one-tap-9d82b.web.app')
+    (typeof window !== 'undefined' ? window.location.origin : 'https://eazzzyconnect.com')
   ).replace(/\/+$/, '');
   const nfcUrl = `${configuredOrigin}/?u=${profile.handle || 'username'}`;
 
@@ -944,7 +944,7 @@ export function ProfileBuilder({
                     <div className="min-w-0">
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <label className="block text-xs font-medium text-[#525252]">
-                          Handle (eazzzyconnect.io/...)
+                          Handle (eazzzyconnect.com/...)
                         </label>
                         {isHandleLocked && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">

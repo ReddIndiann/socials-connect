@@ -39,7 +39,7 @@ interface AdminOrderDetailProps {
   onDeleteOrder?: (order: CardOrder) => void;
 }
 
-const PRODUCTION_ORIGIN = 'https://one-tap-9d82b.web.app';
+const PRODUCTION_ORIGIN = 'https://eazzzyconnect.com';
 
 const STEPS: {
   id: OrderStatus;
@@ -341,22 +341,20 @@ export function AdminOrderDetail({
                 key={step.id}
                 type="button"
                 onClick={() => onUpdateStatus(order.id, step.id)}
-                className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition cursor-pointer ${
-                  isCurrent
-                    ? 'border-[#0f172a] bg-slate-900 text-white shadow-sm'
-                    : isCompleted
-                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950 hover:bg-emerald-50'
-                      : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:border-slate-300 hover:bg-white'
-                }`}
+                className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition cursor-pointer ${isCurrent
+                  ? 'border-[#0f172a] bg-slate-900 text-white shadow-sm'
+                  : isCompleted
+                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950 hover:bg-emerald-50'
+                    : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:border-slate-300 hover:bg-white'
+                  }`}
               >
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                    isCurrent
-                      ? 'bg-white/15 text-white'
-                      : isCompleted
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white text-slate-400 border border-slate-200'
-                  }`}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isCurrent
+                    ? 'bg-white/15 text-white'
+                    : isCompleted
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white text-slate-400 border border-slate-200'
+                    }`}
                 >
                   {isCompleted ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
                 </span>
@@ -365,13 +363,12 @@ export function AdminOrderDetail({
                     0{idx + 1}. {step.label}
                   </p>
                   <p
-                    className={`mt-0.5 text-[11px] leading-snug ${
-                      isCurrent
-                        ? 'text-slate-300'
-                        : isCompleted
-                          ? 'text-emerald-800/80'
-                          : 'text-slate-500'
-                    }`}
+                    className={`mt-0.5 text-[11px] leading-snug ${isCurrent
+                      ? 'text-slate-300'
+                      : isCompleted
+                        ? 'text-emerald-800/80'
+                        : 'text-slate-500'
+                      }`}
                   >
                     {step.desc}
                   </p>

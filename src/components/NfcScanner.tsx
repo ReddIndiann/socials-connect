@@ -35,7 +35,7 @@ export function NfcScanner({ profileHandle, onTagScanned }: NfcScannerProps) {
   const [scannedUrl, setScannedUrl] = useState('');
 
   const isSupported = typeof window !== 'undefined' && 'NDEFReader' in window;
-  const profileUrl = `https://eazzzyconnect.io/${profileHandle || 'username'}`;
+  const profileUrl = `https://eazzzyconnect.com/${profileHandle || 'username'}`;
 
   const handleScan = async () => {
     if (!window.NDEFReader) {

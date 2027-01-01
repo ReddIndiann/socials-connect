@@ -66,7 +66,7 @@ function escapeVCard(text: string): string {
 }
 
 function saveContact(profile: UserProfile, nfcBaseUrl?: string) {
-  const base = (nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '');
+  const base = (nfcBaseUrl || 'https://eazzzyconnect.com').replace(/\/+$/, '');
   const displayName = (profile.displayName || 'eazzzyconnect User').trim();
   const nameParts = displayName.split(/\s+/).filter(Boolean);
   const firstName = nameParts[0] || displayName;

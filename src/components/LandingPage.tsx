@@ -144,7 +144,7 @@ export function LandingPage({ profile, onOpenBuilder, onSimulateTap }: LandingPa
               <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
             </div>
             <div className="rounded-full border border-slate-200/70 bg-white px-4 py-1 text-[11px] font-medium text-slate-500">
-              eazzzyconnect.io/{profile.handle || 'you'}
+              eazzzyconnect.com/{profile.handle || 'you'}
             </div>
             <div className="w-10" />
           </div>

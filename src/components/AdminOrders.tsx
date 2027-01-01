@@ -338,7 +338,7 @@ export function AdminOrders({
           ? prev.map((p) => (p.handle === handle ? cleanedDraft : p))
           : [cleanedDraft, ...prev];
       });
-      const base = (appSettings.nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '');
+      const base = (appSettings.nfcBaseUrl || 'https://eazzzyconnect.com').replace(/\/+$/, '');
       setSavedUrl(`${base}/${handle}`);
     } catch (err: unknown) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save user profile.');
@@ -813,7 +813,7 @@ export function AdminOrders({
                     onChange={(e) =>
                       setSettingsDraft((prev) => ({ ...prev, supportEmail: e.target.value }))
                     }
-                    placeholder="support@eazzzyconnect.io"
+                    placeholder="support@eazzzyconnect.com"
                     className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
                   />
                 </div>
@@ -831,13 +831,13 @@ export function AdminOrders({
                   onChange={(e) =>
                     setSettingsDraft((prev) => ({ ...prev, nfcBaseUrl: e.target.value }))
                   }
-                  placeholder="https://one-tap-9d82b.web.app"
+                  placeholder="https://eazzzyconnect.com"
                   className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 font-mono-tech text-xs text-[#021849] outline-none focus:border-[#021849]"
                 />
                 <p className="mt-1 text-[11px] text-[#4A5D7A]">
                   Cards &amp; QR codes resolve as{' '}
                   <span className="font-mono-tech">
-                    {(settingsDraft.nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '')}/?u=handle
+                    {(settingsDraft.nfcBaseUrl || 'https://eazzzyconnect.com').replace(/\/+$/, '')}/?u=handle
                   </span>
                 </p>
               </div>
@@ -1111,7 +1111,7 @@ export function AdminOrders({
             ) : (
               <div className="space-y-3">
                 {allProfiles.map((p) => {
-                  const url = `${(appSettings.nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '')}/?u=${p.handle}`;
+                  const url = `${(appSettings.nfcBaseUrl || 'https://eazzzyconnect.com').replace(/\/+$/, '')}/?u=${p.handle}`;
                   return (
                     <div
                       key={p.handle}
@@ -1801,7 +1801,7 @@ export function AdminOrders({
             ) : (
               <div className="space-y-3">
                 {filteredOrders.map((order) => {
-                  const base = (appSettings.nfcBaseUrl || 'https://one-tap-9d82b.web.app').replace(/\/+$/, '');
+                  const base = (appSettings.nfcBaseUrl || 'https://eazzzyconnect.com').replace(/\/+$/, '');
                   const nfcLink = `${base}/?u=${order.handle}`;
                   const cardAccent =
                     order.cardId === 'plain-black'

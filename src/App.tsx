@@ -31,7 +31,7 @@ const DEFAULT_PRICING: CardPricingConfig = {
 };
 
 const DEFAULT_APP_SETTINGS: AppSettingsConfig = {
-  nfcBaseUrl: 'https://one-tap-9d82b.web.app',
+  nfcBaseUrl: 'https://eazzzyconnect.com',
   defaultTheme: 'minimal',
   defaultPhotoLayout: 'small-circle',
   acceptingOrders: true,
@@ -1089,7 +1089,7 @@ export function App() {
                 <p className="mt-2 text-sm text-[#5c6778]">
                   We couldn&apos;t find a page for{' '}
                   <span className="font-mono-tech font-semibold text-[#0f172a]">
-                    eazzzyconnect.io/{activePublicHandle}
+                    eazzzyconnect.com/{activePublicHandle}
                   </span>
                   . Want this handle for yourself?
                 </p>
