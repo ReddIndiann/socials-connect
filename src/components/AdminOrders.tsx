@@ -813,7 +813,7 @@ export function AdminOrders({
                     onChange={(e) =>
                       setSettingsDraft((prev) => ({ ...prev, supportEmail: e.target.value }))
                     }
-                    placeholder="support@eazzzyconnect.com"
+                    placeholder="contact@eazzzyconnect.com"
                     className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none focus:border-[#021849]"
                   />
                 </div>

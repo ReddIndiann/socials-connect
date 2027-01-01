@@ -37,7 +37,7 @@ const DEFAULT_APP_SETTINGS: AppSettingsConfig = {
   acceptingOrders: true,
   pausedOrdersMessage: 'We are temporarily restocking NFC cards. Please check back soon!',
   supportWhatsapp: '',
-  supportEmail: '',
+  supportEmail: 'contact@eazzzyconnect.com',
   adminEmails: [...CORE_ADMIN_EMAILS],
 };
 
@@ -444,6 +444,7 @@ export function App() {
         return {
           ...DEFAULT_APP_SETTINGS,
           ...parsed,
+          supportEmail: (parsed.supportEmail || '').trim() || DEFAULT_APP_SETTINGS.supportEmail,
           adminEmails: normalizeAdminEmails(parsed.adminEmails),
         };
       }
@@ -468,6 +469,7 @@ export function App() {
             prices: { ...DEFAULT_PRICING.prices, ...(data.prices || {}) },
             disabledIds: Array.isArray(data.disabledIds) ? data.disabledIds : [],
             deliveryNote: data.deliveryNote ?? DEFAULT_PRICING.deliveryNote,
+            deliveryFee: data.deliveryFee ?? DEFAULT_PRICING.deliveryFee,
           };
           setPricingConfig(merged);
           try {
@@ -496,6 +498,7 @@ export function App() {
               ...DEFAULT_APP_SETTINGS,
               ...data,
               nfcBaseUrl: (data.nfcBaseUrl || DEFAULT_APP_SETTINGS.nfcBaseUrl).replace(/\/+$/, ''),
+              supportEmail: (data.supportEmail || '').trim() || DEFAULT_APP_SETTINGS.supportEmail,
               adminEmails: prev.adminEmails,
             };
             try {
