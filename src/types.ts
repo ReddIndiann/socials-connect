@@ -126,6 +126,8 @@ export type OrderStatus = 'pending' | 'programmed' | 'shipped' | 'delivered' | '
 
 export type PaymentStatus = 'unpaid' | 'cash' | 'momo';
 
+export type CardPrintStyle = 'name-only' | 'logo-only' | 'name-and-logo';
+
 export interface CardOrder {
   id: string;
   ownerId?: string;
@@ -143,6 +145,9 @@ export interface CardOrder {
   adminNote?: string;
   deliveredAt?: string;
   logoUrl?: string;
+  cardPrintStyle?: CardPrintStyle;
+  cardPrintName?: string;
+  cardPrintTitle?: string;
   shippingName: string;
   phone: string;
   shippingAddress: string;

@@ -3,14 +3,16 @@ import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'fi
 import { db } from '../firebase';
 import QRCode from 'qrcode';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, Copy, CreditCard, Download, Eye, Info, Layout, LifeBuoy, Link2, Loader2, Lock, Mail, MapPin, MessageCircle, Minus, Moon, Package, PauseCircle, Pencil, Phone, Plus, QrCode, Save, Share2, Sun, Trash2, Upload, User, Users, X } from 'lucide-react';
-import { NFC_PRODUCTS, THEME_STYLES } from '../data/mockProfiles';
-import { AppSettingsConfig, CardOrder, CardPricingConfig, NfcProduct, SocialLink, SocialPlatform, ThemeId, UserProfile, VisitorContact } from '../types';
+import { ALL_THEMES, NFC_PRODUCTS, THEME_STYLES } from '../data/mockProfiles';
+import { AppSettingsConfig, CardOrder, CardPricingConfig, CardPrintStyle, NfcProduct, SocialLink, SocialPlatform, UserProfile, VisitorContact } from '../types';
 import {
   CropTarget,
   ImageCropModal,
   getInitials,
   readImageFileForCrop,
 } from './ImageCropModal';
+import { BrandLogo } from './BrandLogo';
+import { NfcCardPreview } from './NfcCardPreview';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META, SocialIcon } from './SocialIcon';
 import { downloadCsv } from '../utils/csv';
@@ -35,7 +37,7 @@ interface ProfileBuilderProps {
 }
 
 const PLATFORMS = Object.keys(PLATFORM_META) as SocialPlatform[];
-const THEMES: ThemeId[] = ['minimal', 'midnight'];
+const THEMES = ALL_THEMES;
 
 function getDuplicateLinkIds(links: SocialLink[]): Set<string> {
   const byKey = new Map<string, string[]>();
@@ -174,7 +176,19 @@ export function ProfileBuilder({
       // ignore storage errors
     }
   }, [activeSection]);
-  const [selectedCardId, setSelectedCardId] = useState(NFC_PRODUCTS[0].id);
+  const [selectedCardId, setSelectedCardId] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const preselected = sessionStorage.getItem('eazzzy_selected_card_id');
+      if (preselected && NFC_PRODUCTS.some((p) => p.id === preselected)) {
+        sessionStorage.removeItem('eazzzy_selected_card_id');
+        return preselected;
+      }
+    }
+    return NFC_PRODUCTS[0].id;
+  });
+  const [cardPrintStyle, setCardPrintStyle] = useState<CardPrintStyle>('name-and-logo');
+  const [cardPrintName, setCardPrintName] = useState(profile.displayName || user?.displayName || '');
+  const [cardPrintTitle, setCardPrintTitle] = useState(profile.headline || '');
   const [shippingName, setShippingName] = useState(profile.displayName || user?.displayName || '');
   const [phone, setPhone] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
@@ -403,7 +417,21 @@ export function ProfileBuilder({
         totalAmount,
         currency,
         paymentStatus: 'unpaid',
-        ...(selectedCardId === 'custom-logo' && cardLogoUrl ? { logoUrl: cardLogoUrl } : {}),
+        ...(selectedCardId === 'custom-logo'
+          ? {
+              cardPrintStyle,
+              ...(cardPrintStyle !== 'logo-only' && cardPrintName.trim()
+                ? { cardPrintName: cardPrintName.trim() }
+                : {}),
+              ...(cardPrintStyle !== 'logo-only' && cardPrintTitle.trim()
+                ? { cardPrintTitle: cardPrintTitle.trim() }
+                : {}),
+              ...(cardPrintStyle !== 'name-only' && cardLogoUrl ? { logoUrl: cardLogoUrl } : {}),
+            }
+          : {
+              ...(cardPrintName.trim() ? { cardPrintName: cardPrintName.trim() } : {}),
+              ...(cardPrintTitle.trim() ? { cardPrintTitle: cardPrintTitle.trim() } : {}),
+            }),
         shippingName: shippingName.trim(),
         phone: phone.trim(),
         shippingAddress: shippingAddress.trim(),
@@ -511,9 +539,8 @@ export function ProfileBuilder({
         {/* Header */}
         <div className="mb-6 flex flex-col gap-4 border-b border-slate-200/70 pb-5 sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
           <div className="min-w-0">
-            <div className="mb-2 flex items-center gap-2 text-xs font-bold tracking-tight text-[#0f172a]">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#0f172a]" />
-              eazzzyconnect.
+            <div className="mb-2">
+              <BrandLogo variant="black" size="sm" />
             </div>
             <h1 className="font-display text-2xl font-bold tracking-tight text-[#0f172a] sm:text-3xl">
               Profile Builder
@@ -1201,48 +1228,48 @@ export function ProfileBuilder({
                         Page Theme
                       </h2>
                       <p className="text-xs text-slate-500 mb-4">
-                        Choose between a light or dark look for your public page.
+                        Choose from 8 curated color themes for your public page.
                       </p>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
                         {THEMES.map((id) => {
                           const t = THEME_STYLES[id];
                           const active = (profile.theme || 'minimal') === id;
-                          const isDark = id === 'midnight';
+                          const isDark = t.isDark;
                           return (
                             <button
                               key={id}
                               type="button"
                               onClick={() => updateField('theme', id)}
-                              className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${active
+                              className={`rounded-2xl border p-3 text-left transition cursor-pointer ${active
                                 ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
                                 : 'border-slate-200 bg-white hover:border-slate-300'
                                 }`}
                             >
                               <div
-                                className={`mb-2.5 flex h-12 w-full items-center justify-between rounded-xl border px-3 ${t.bg} ${isDark ? 'border-white/10 text-white' : 'border-slate-200 text-[#0f172a]'
+                                className={`mb-2 flex h-10 w-full items-center justify-between rounded-xl border px-2.5 ${t.bg} ${isDark ? 'border-white/10 text-white' : 'border-slate-200 text-[#0f172a]'
                                   }`}
                               >
                                 {isDark ? (
-                                  <Moon className="h-4 w-4 text-zinc-300" />
+                                  <Moon className="h-3.5 w-3.5 opacity-80" />
                                 ) : (
-                                  <Sun className="h-4 w-4 text-amber-500" />
+                                  <Sun className="h-3.5 w-3.5 text-amber-500" />
                                 )}
                                 <div className="flex flex-col items-end gap-1">
                                   <span
-                                    className={`h-1.5 w-10 rounded-full ${isDark ? 'bg-white/70' : 'bg-slate-800/70'
+                                    className={`h-1.5 w-9 rounded-full ${isDark ? 'bg-white/70' : 'bg-slate-800/70'
                                       }`}
                                   />
                                   <span
-                                    className={`h-1.5 w-6 rounded-full ${isDark ? 'bg-white/30' : 'bg-slate-400/50'
+                                    className={`h-1.5 w-5 rounded-full ${isDark ? 'bg-white/30' : 'bg-slate-400/50'
                                       }`}
                                   />
                                 </div>
                               </div>
-                              <span className="block text-sm font-semibold text-[#0f172a]">
-                                {isDark ? 'Dark' : 'Light'}
+                              <span className="block truncate text-xs font-semibold text-[#0f172a]">
+                                {t.name}
                               </span>
-                              <span className="mt-0.5 block text-xs text-slate-500">
-                                {isDark ? 'Sleek dark surface' : 'Clean light paper'}
+                              <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                                {t.desc}
                               </span>
                             </button>
                           );
@@ -1366,66 +1393,6 @@ export function ProfileBuilder({
                     <AboutPage profile={profile} frame previewOnly />
                   </div>
                 </div>
-
-                {selectedCardId === 'custom-logo' && (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
-                    <label className="block text-xs font-semibold text-[#0f172a] mb-2">
-                      Upload Logo Image (PNG, JPG, SVG, or WebP)
-                    </label>
-                    <div className="flex items-center gap-4">
-                      {cardLogoUrl && (
-                        <img
-                          src={cardLogoUrl}
-                          alt="Card Logo"
-                          className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-1"
-                        />
-                      )}
-                      <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0f172a] shadow-sm hover:bg-slate-50 cursor-pointer">
-                        <Upload className="h-3.5 w-3.5" />
-                        {cardLogoUrl ? 'Change Logo' : 'Choose Logo File'}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            e.target.value = '';
-                            if (!file) return;
-                            if (file.size > 10 * 1024 * 1024) {
-                              setOrderError('Logo file is too large. Please pick a file under 10 MB.');
-                              return;
-                            }
-                            setOrderError('');
-                            const reader = new FileReader();
-                            reader.onload = () => {
-                              if (typeof reader.result !== 'string') return;
-                              if (file.type === 'image/svg+xml' && reader.result.length < 400_000) {
-                                setCardLogoUrl(reader.result);
-                                return;
-                              }
-                              const img = new Image();
-                              img.onload = () => {
-                                const max = 600;
-                                const scale = Math.min(1, max / Math.max(img.width, img.height));
-                                const canvas = document.createElement('canvas');
-                                canvas.width = Math.max(1, Math.round(img.width * scale));
-                                canvas.height = Math.max(1, Math.round(img.height * scale));
-                                const ctx = canvas.getContext('2d');
-                                if (!ctx) return;
-                                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                                setCardLogoUrl(canvas.toDataURL('image/png'));
-                              };
-                              img.onerror = () =>
-                                setOrderError('Could not read that logo image. Try PNG, JPG, SVG, or WebP.');
-                              img.src = reader.result;
-                            };
-                            reader.readAsDataURL(file);
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                )}
 
                 <div className="flex justify-end pt-4">
                   <button
@@ -1921,96 +1888,218 @@ export function ProfileBuilder({
                         </div>
                       )}
 
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        {products.map((p) => {
-                          const outOfStock = disabledProductIds.includes(p.id);
-                          const active = !outOfStock && selectedCardId === p.id;
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              disabled={outOfStock}
-                              onClick={() => setSelectedCardId(p.id)}
-                              className={`rounded-xl border p-3 text-left transition ${outOfStock
-                                ? 'border-slate-200 bg-slate-100/70 opacity-60 cursor-not-allowed'
-                                : active
-                                  ? 'border-[#000000] bg-[#FAFAFA] cursor-pointer'
-                                  : 'border-[#E5E5E5] bg-white hover:border-[#D4D4D4] cursor-pointer'
-                                }`}
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <p className="text-xs font-bold text-[#000000]">{p.name}</p>
-                                {outOfStock && (
-                                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                    Out of stock
-                                  </span>
-                                )}
-                              </div>
-                              <p className="mt-0.5 text-[11px] text-slate-500">{p.price}</p>
-                            </button>
-                          );
-                        })}
+                      {/* Live Front & Back Interactive Card Preview */}
+                      <div className="rounded-2xl border border-slate-200/80 bg-gradient-to-b from-slate-50 to-white p-4 sm:p-6">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            Live Card Preview
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Click card to flip Front / Back
+                          </span>
+                        </div>
+                        <NfcCardPreview
+                          cardId={selectedCardId}
+                          printStyle={selectedCardId === 'custom-logo' ? cardPrintStyle : 'name-only'}
+                          printName={cardPrintName || profile.displayName || shippingName}
+                          printTitle={cardPrintTitle}
+                          handle={profile.handle || 'yourname'}
+                          logoUrl={cardLogoUrl}
+                          qrDataUrl={qrDataUrl}
+                          allowFlip
+                        />
                       </div>
 
-                      {selectedCardId === 'custom-logo' && (
-                        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
-                          <label className="block text-xs font-semibold text-[#0f172a] mb-2">
-                            Upload Logo Image (PNG, JPG, SVG, or WebP)
-                          </label>
-                          <div className="flex items-center gap-4">
-                            {cardLogoUrl && (
-                              <img
-                                src={cardLogoUrl}
-                                alt="Card Logo"
-                                className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-1"
-                              />
-                            )}
-                            <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0f172a] shadow-sm hover:bg-slate-50 cursor-pointer">
-                              <Upload className="h-3.5 w-3.5" />
-                              {cardLogoUrl ? 'Change Logo' : 'Choose Logo File'}
+                      {/* Card Finish Picker */}
+                      <div>
+                        <p className="mb-2 text-xs font-semibold text-[#0f172a]">
+                          1. Choose your card finish
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          {products.map((p) => {
+                            const outOfStock = disabledProductIds.includes(p.id);
+                            const active = !outOfStock && selectedCardId === p.id;
+                            const swatch =
+                              p.id === 'plain-black'
+                                ? 'bg-gradient-to-br from-zinc-700 to-black border-zinc-800'
+                                : p.id === 'custom-logo'
+                                  ? 'bg-gradient-to-br from-[#0f172a] via-indigo-900 to-blue-700 border-blue-600/40'
+                                  : 'bg-gradient-to-br from-white to-slate-100 border-slate-200';
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                disabled={outOfStock}
+                                onClick={() => setSelectedCardId(p.id)}
+                                className={`rounded-2xl border p-3.5 text-left transition ${outOfStock
+                                  ? 'border-slate-200 bg-slate-100/70 opacity-60 cursor-not-allowed'
+                                  : active
+                                    ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a] cursor-pointer'
+                                    : 'border-slate-200 bg-white hover:border-slate-300 cursor-pointer'
+                                  }`}
+                              >
+                                <div className="mb-2.5 flex items-center justify-between gap-2">
+                                  <span className={`h-6 w-10 rounded-md border shadow-2xs ${swatch}`} />
+                                  {outOfStock ? (
+                                    <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                      Out of stock
+                                    </span>
+                                  ) : p.badge ? (
+                                    <span className="rounded-full bg-[#0f172a] px-2 py-0.5 text-[10px] font-semibold text-white">
+                                      {p.badge}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="text-xs font-bold text-[#0f172a]">{p.name}</p>
+                                <p className="mt-0.5 text-[11px] text-slate-500">{p.material}</p>
+                                <p className="mt-1.5 font-mono-tech text-xs font-bold text-[#0f172a]">
+                                  {p.price}
+                                </p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Customization: What goes on the card? */}
+                      <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-3.5">
+                        <div>
+                          <p className="text-xs font-semibold text-[#0f172a]">
+                            2. Personalize what&apos;s on your card
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {selectedCardId === 'custom-logo'
+                              ? 'Choose whether to print your name, your brand logo, or both on the front.'
+                              : 'Preview how your name or role looks on your card.'}
+                          </p>
+                        </div>
+
+                        {selectedCardId === 'custom-logo' && (
+                          <div className="grid grid-cols-3 gap-2">
+                            {(
+                              [
+                                ['name-and-logo', 'Name + Logo'],
+                                ['logo-only', 'Logo Only'],
+                                ['name-only', 'Name Only'],
+                              ] as Array<[CardPrintStyle, string]>
+                            ).map(([styleId, label]) => {
+                              const active = cardPrintStyle === styleId;
+                              return (
+                                <button
+                                  key={styleId}
+                                  type="button"
+                                  onClick={() => setCardPrintStyle(styleId)}
+                                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                                    active
+                                      ? 'border-[#0f172a] bg-[#0f172a] text-white'
+                                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {(selectedCardId !== 'custom-logo' || cardPrintStyle !== 'logo-only') && (
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                                Name on Card
+                              </label>
                               <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  e.target.value = '';
-                                  if (!file) return;
-                                  if (file.size > 10 * 1024 * 1024) {
-                                    setOrderError('Logo file is too large. Please pick a file under 10 MB.');
-                                    return;
-                                  }
-                                  setOrderError('');
-                                  const reader = new FileReader();
-                                  reader.onload = () => {
-                                    if (typeof reader.result !== 'string') return;
-                                    if (file.type === 'image/svg+xml' && reader.result.length < 400_000) {
-                                      setCardLogoUrl(reader.result);
+                                type="text"
+                                value={cardPrintName}
+                                onChange={(e) => setCardPrintName(e.target.value)}
+                                placeholder={profile.displayName || 'Kwame Mensah'}
+                                className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0f172a] outline-none focus:border-[#0f172a]"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                                Title / Company <span className="text-slate-400">(optional)</span>
+                              </label>
+                              <input
+                                type="text"
+                                value={cardPrintTitle}
+                                onChange={(e) => setCardPrintTitle(e.target.value)}
+                                placeholder="e.g. Founder · Studio Accra"
+                                className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0f172a] outline-none focus:border-[#0f172a]"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {selectedCardId === 'custom-logo' && cardPrintStyle !== 'name-only' && (
+                          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-3.5">
+                            <label className="block text-xs font-semibold text-[#0f172a] mb-2">
+                              Upload Brand Logo (PNG, JPG, SVG, or WebP)
+                            </label>
+                            <div className="flex flex-wrap items-center gap-3">
+                              {cardLogoUrl && (
+                                <img
+                                  src={cardLogoUrl}
+                                  alt="Card Logo"
+                                  className="h-12 w-12 rounded-lg border border-slate-200 bg-slate-50 object-contain p-1"
+                                />
+                              )}
+                              <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0f172a] hover:bg-slate-100 cursor-pointer">
+                                <Upload className="h-3.5 w-3.5" />
+                                {cardLogoUrl ? 'Change Logo' : 'Choose Logo File'}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!file) return;
+                                    if (file.size > 10 * 1024 * 1024) {
+                                      setOrderError('Logo file is too large. Please pick a file under 10 MB.');
                                       return;
                                     }
-                                    const img = new Image();
-                                    img.onload = () => {
-                                      const max = 600;
-                                      const scale = Math.min(1, max / Math.max(img.width, img.height));
-                                      const canvas = document.createElement('canvas');
-                                      canvas.width = Math.max(1, Math.round(img.width * scale));
-                                      canvas.height = Math.max(1, Math.round(img.height * scale));
-                                      const ctx = canvas.getContext('2d');
-                                      if (!ctx) return;
-                                      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                                      setCardLogoUrl(canvas.toDataURL('image/png'));
+                                    setOrderError('');
+                                    const reader = new FileReader();
+                                    reader.onload = () => {
+                                      if (typeof reader.result !== 'string') return;
+                                      if (file.type === 'image/svg+xml' && reader.result.length < 400_000) {
+                                        setCardLogoUrl(reader.result);
+                                        return;
+                                      }
+                                      const img = new Image();
+                                      img.onload = () => {
+                                        const max = 600;
+                                        const scale = Math.min(1, max / Math.max(img.width, img.height));
+                                        const canvas = document.createElement('canvas');
+                                        canvas.width = Math.max(1, Math.round(img.width * scale));
+                                        canvas.height = Math.max(1, Math.round(img.height * scale));
+                                        const ctx = canvas.getContext('2d');
+                                        if (!ctx) return;
+                                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                        setCardLogoUrl(canvas.toDataURL('image/png'));
+                                      };
+                                      img.onerror = () =>
+                                        setOrderError('Could not read that logo image. Try PNG, JPG, SVG, or WebP.');
+                                      img.src = reader.result;
                                     };
-                                    img.onerror = () =>
-                                      setOrderError('Could not read that logo image. Try PNG, JPG, SVG, or WebP.');
-                                    img.src = reader.result;
-                                  };
-                                  reader.readAsDataURL(file);
-                                }}
-                              />
-                            </label>
+                                    reader.readAsDataURL(file);
+                                  }}
+                                />
+                              </label>
+                              {cardLogoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setCardLogoUrl('')}
+                                  className="text-xs font-medium text-slate-500 hover:text-red-600 cursor-pointer"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
 
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>

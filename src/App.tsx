@@ -7,6 +7,7 @@ import { AdminOrders } from './components/AdminOrders';
 import { AuthPage } from './components/AuthPage';
 import { ElekenLanding } from './components/eleken-ui/ElekenLanding';
 import { SupportModal } from './components/SupportModal';
+import { BrandLogo, BrandMark } from './components/BrandLogo';
 import { auth, db } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, deleteDoc, doc, getDoc, getDocs, increment, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
@@ -416,6 +417,7 @@ export function App() {
   const [ordersError, setOrdersError] = useState('');
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportMessages, setSupportMessages] = useState<SupportMessage[]>([]);
+  const [previewMember, setPreviewMember] = useState<UserProfile | null>(null);
   const [pricingConfig, setPricingConfig] = useState<CardPricingConfig>(() => {
     try {
       const raw = localStorage.getItem('eazzzy_card_pricing');
@@ -872,6 +874,25 @@ export function App() {
   };
 
   const openBuilder = () => {
+    setPreviewMember(null);
+    if (!user) {
+      setAuthMode('signup');
+      setView('auth');
+      return;
+    }
+    setView('builder');
+  };
+
+  const openOrderFlow = (cardId?: string) => {
+    setPreviewMember(null);
+    try {
+      sessionStorage.setItem('eazzzy_builder_section', 'order');
+      if (cardId) {
+        sessionStorage.setItem('eazzzy_selected_card_id', cardId);
+      }
+    } catch {
+      // ignore storage errors
+    }
     if (!user) {
       setAuthMode('signup');
       setView('auth');
@@ -881,6 +902,7 @@ export function App() {
   };
 
   const openLogin = () => {
+    setPreviewMember(null);
     setAuthMode('login');
     setView('auth');
   };
@@ -934,8 +956,22 @@ export function App() {
         {view === 'landing' && (
           <LandingPage
             profile={user && profile.displayName ? profile : DEFAULT_PROFILE}
+            products={nfcProducts}
+            disabledProductIds={pricingConfig.disabledIds || []}
+            deliveryNote={pricingConfig.deliveryNote}
+            isSignedIn={Boolean(user)}
             onOpenBuilder={openBuilder}
-            onSimulateTap={() => setView('tap')}
+            onLogin={openLogin}
+            onOrderCard={openOrderFlow}
+            onOpenSupport={() => setSupportOpen(true)}
+            onSimulateTap={() => {
+              setPreviewMember(null);
+              setView('tap');
+            }}
+            onPreviewMember={(member) => {
+              setPreviewMember(member);
+              setView('tap');
+            }}
           />
         )}
         {view === 'eleken' && <ElekenLanding />}
@@ -1083,8 +1119,8 @@ export function App() {
           (isStandaloneTap && publicProfileNotFound ? (
             <div className="flex min-h-[100dvh] items-center justify-center bg-[#eef3f8] px-4 py-12">
               <div className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0f172a] text-white font-mono-tech text-sm font-bold">
-                  EC
+                <div className="mx-auto mb-4 flex justify-center">
+                  <BrandMark variant="black" className="h-12 w-12" />
                 </div>
                 <h1 className="font-display text-2xl font-bold tracking-tight text-[#0f172a]">
                   @{activePublicHandle} isn&apos;t claimed yet
@@ -1130,10 +1166,18 @@ export function App() {
             </div>
           ) : (
             <PublicProfileView
-              profile={profile}
+              profile={previewMember ?? profile}
               nfcBaseUrl={appSettings.nfcBaseUrl}
               standalone={isStandaloneTap}
-              onBackToBuilder={() => setView('builder')}
+              backLabel={previewMember ? 'Back to home' : 'Back to builder'}
+              onBackToBuilder={() => {
+                if (previewMember) {
+                  setPreviewMember(null);
+                  setView('landing');
+                } else {
+                  setView('builder');
+                }
+              }}
             />
           ))}
         {view === 'auth' && (
@@ -1150,14 +1194,17 @@ export function App() {
         <footer className="border-t border-[#e6ebf2] bg-gray-100 py-10 text-sm text-[#5c6778]">
           <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 sm:flex-row sm:justify-between sm:px-6">
             <div>
-              <p className="font-semibold text-[#1a2332]">eazzzyconnect</p>
-              <p className="mt-1 text-xs">© {new Date().getFullYear()} eazzzyconnect</p>
+              <BrandLogo variant="black" size="sm" />
+              <p className="mt-2 text-xs">© {new Date().getFullYear()} eazzzyconnect</p>
             </div>
             <div className="flex flex-wrap gap-10 sm:gap-12">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#1a2332]">Product</p>
                 <div className="mt-3 flex flex-col items-start gap-2">
+                  <button type="button" onClick={() => goSection('cards')} className="hover:text-[#1a2332] cursor-pointer">NFC Cards</button>
                   <button type="button" onClick={() => goSection('features')} className="hover:text-[#1a2332] cursor-pointer">Features</button>
+                  <button type="button" onClick={() => goSection('teams')} className="hover:text-[#1a2332] cursor-pointer">For Teams</button>
+                  <button type="button" onClick={() => goSection('faq')} className="hover:text-[#1a2332] cursor-pointer">FAQ</button>
                   <button type="button" onClick={openBuilder} className="hover:text-[#1a2332] cursor-pointer">Your page</button>
                 </div>
               </div>

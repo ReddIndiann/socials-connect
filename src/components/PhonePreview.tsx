@@ -1,5 +1,5 @@
 import { ExternalLink, User, UserPlus } from 'lucide-react';
-import { THEME_STYLES } from '../data/mockProfiles';
+import { THEME_STYLES, isDarkTheme } from '../data/mockProfiles';
 import { UserProfile } from '../types';
 import { getInitials } from './ImageCropModal';
 import { SocialIcon } from './SocialIcon';
@@ -17,7 +17,7 @@ export function PhonePreview({ profile, compact = false, onLinkClick }: PhonePre
   const layout = profile.photoLayout || 'small-circle';
   const ctaLabel = profile.spotlightLabel || 'Visit my website';
   const theme = THEME_STYLES[profile.theme || 'minimal'] || THEME_STYLES.minimal;
-  const isDark = profile.theme === 'midnight';
+  const isDark = isDarkTheme(profile.theme);
   const initials = getInitials(profile.displayName);
   const overlapsCover = Boolean(cover) && (layout === 'large-circle' || layout === 'small-circle');
   const avatarFallbackBg = isDark

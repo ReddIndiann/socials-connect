@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, User as UserIcon } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
@@ -149,14 +150,17 @@ export function AuthPage({
     <div className="flex min-h-[calc(100dvh-56px)] items-center justify-center bg-[#eef3f8] px-4 py-12">
       <div className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-8 shadow-[0_20px_50px_rgba(15,23,42,0.08)] sm:p-10">
         <div className="mb-7">
-          <button
-            type="button"
-            onClick={onBack}
-            className="mb-5 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 cursor-pointer"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Home
-          </button>
+          <div className="mb-5 flex items-center justify-between gap-2">
+            <BrandLogo variant="black" size="sm" />
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Home
+            </button>
+          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[#0f172a]">
             {mode === 'login' ? 'Welcome back' : 'Create your page'}
           </h1>

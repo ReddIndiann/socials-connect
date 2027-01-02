@@ -44,6 +44,7 @@ import {
   UserProfile,
 } from '../types';
 import { AdminOrderDetail } from './AdminOrderDetail';
+import { BrandMark } from './BrandLogo';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META } from './SocialIcon';
 import { downloadCsv } from '../utils/csv';
@@ -403,11 +404,12 @@ export function AdminOrders({
         <div className="p-5 sm:p-6">
           <div className="flex items-center justify-between lg:justify-start gap-3 pb-5 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0f172a] text-white font-mono-tech text-xs font-bold">
-                EC
-              </span>
+              <BrandMark variant="black" className="h-7 w-9" />
               <div>
-                <p className="font-display text-sm font-bold text-[#0f172a]">eazzzyconnect</p>
+                <p className="text-[15px] leading-tight text-[#09090b]">
+                  <span className="font-extrabold tracking-[-0.04em]">eazzzy</span>
+                  <span className="font-normal tracking-[-0.025em]">connect</span>
+                </p>
                 <p className="font-mono-tech text-[11px] text-slate-500">Admin Console</p>
               </div>
             </div>

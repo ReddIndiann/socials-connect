@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { doc, increment, setDoc, updateDoc } from 'firebase/firestore';
 import { ArrowLeft, ArrowUpRight, Check, ExternalLink, PauseCircle, Send, User, UserPlus, Wifi, X } from 'lucide-react';
 import { db } from '../firebase';
-import { THEME_STYLES } from '../data/mockProfiles';
+import { THEME_STYLES, isDarkTheme } from '../data/mockProfiles';
 import { SocialPlatform, UserProfile, VisitorContact } from '../types';
+import { BrandLogo } from './BrandLogo';
 import { getInitials } from './ImageCropModal';
 import { SocialIcon } from './SocialIcon';
 
@@ -11,6 +12,7 @@ interface PublicProfileViewProps {
   profile: UserProfile;
   nfcBaseUrl?: string;
   standalone?: boolean;
+  backLabel?: string;
   onBackToBuilder: () => void;
 }
 
@@ -162,7 +164,7 @@ export function AboutPage({
   const ctaHref = normalizeLinkHref('spotlight', profile.spotlightUrl);
   const ctaLabel = profile.spotlightLabel || 'Visit my website';
   const theme = THEME_STYLES[profile.theme || 'minimal'] || THEME_STYLES.minimal;
-  const isDark = profile.theme === 'midnight';
+  const isDark = isDarkTheme(profile.theme);
   const initials = getInitials(profile.displayName);
   const overlapsCover = Boolean(cover) && (layout === 'large-circle' || layout === 'small-circle');
   const avatarFallbackBg = isDark
@@ -482,8 +484,7 @@ export function AboutPage({
                 : 'border-slate-200/80 bg-white/70 text-slate-500 hover:border-slate-300 hover:text-[#0f172a]'
             }`}
           >
-            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-[2px] border-current" />
-            <span>eazzzyconnect.</span>
+            <BrandLogo variant={isDark ? 'white' : 'black'} size="xs" />
             <span className="opacity-40">·</span>
             <span className="font-semibold">Get yours</span>
             <ArrowUpRight className="h-3 w-3" />
@@ -610,6 +611,7 @@ export function PublicProfileView({
   profile,
   nfcBaseUrl,
   standalone = false,
+  backLabel = 'Back to builder',
   onBackToBuilder,
 }: PublicProfileViewProps) {
   if (standalone) {
@@ -631,7 +633,7 @@ export function PublicProfileView({
           className="inline-flex items-center gap-1.5 text-sm font-medium text-inherit hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to builder
+          {backLabel}
         </button>
       </div>
       <div className="mx-auto max-w-6xl overflow-hidden px-4 pb-10 sm:px-6">

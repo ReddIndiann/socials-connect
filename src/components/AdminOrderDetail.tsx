@@ -29,6 +29,7 @@ import {
 import { db } from '../firebase';
 import { CardOrder, OrderStatus, PaymentStatus, UserProfile } from '../types';
 import { AboutPage } from './PublicProfileView';
+import { NfcCardPreview } from './NfcCardPreview';
 
 interface AdminOrderDetailProps {
   order: CardOrder;
@@ -670,8 +671,62 @@ export function AdminOrderDetail({
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
             <h2 className="flex items-center gap-2 font-display text-sm font-bold text-[#0f172a]">
               <ImageIcon className="h-4 w-4 text-[#2563eb]" />
-              Card Artwork &amp; Customer Images
+              Card Artwork &amp; Print Specifications
             </h2>
+
+            {/* Live Card Mockup + Print Specs */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+              <NfcCardPreview
+                cardId={order.cardId}
+                printStyle={order.cardPrintStyle || (order.logoUrl ? 'name-and-logo' : 'name-only')}
+                printName={order.cardPrintName || order.displayName || order.shippingName}
+                printTitle={order.cardPrintTitle}
+                handle={order.handle}
+                logoUrl={order.logoUrl}
+                qrDataUrl={qrDataUrl}
+                allowFlip
+                compact
+              />
+
+              {(order.cardPrintStyle || order.cardPrintName || order.cardPrintTitle) && (
+                <div className="grid gap-2.5 border-t border-slate-200/80 pt-3 sm:grid-cols-3">
+                  {order.cardPrintStyle && (
+                    <div className="rounded-lg border border-slate-200/70 bg-white px-3 py-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Print Layout
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-[#0f172a]">
+                        {order.cardPrintStyle === 'name-and-logo'
+                          ? 'Name + Logo'
+                          : order.cardPrintStyle === 'logo-only'
+                            ? 'Logo Only'
+                            : 'Name Only'}
+                      </p>
+                    </div>
+                  )}
+                  {order.cardPrintName && (
+                    <div className="rounded-lg border border-slate-200/70 bg-white px-3 py-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Name on Card
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-[#0f172a]">
+                        {order.cardPrintName}
+                      </p>
+                    </div>
+                  )}
+                  {order.cardPrintTitle && (
+                    <div className="rounded-lg border border-slate-200/70 bg-white px-3 py-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Title / Company
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-[#0f172a]">
+                        {order.cardPrintTitle}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Custom Card Logo */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">

@@ -2,20 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { ArrowLeft, ArrowRight, Check, Info, Loader2, Monitor, Moon, Plus, Smartphone, Sun, Trash2, Upload, User } from 'lucide-react';
-import { THEME_STYLES } from '../data/mockProfiles';
-import { SocialLink, SocialPlatform, ThemeId, UserProfile } from '../types';
+import { ALL_THEMES, THEME_STYLES } from '../data/mockProfiles';
+import { SocialLink, SocialPlatform, UserProfile } from '../types';
 import {
   CropTarget,
   ImageCropModal,
   getInitials,
   readImageFileForCrop,
 } from './ImageCropModal';
+import { BrandLogo } from './BrandLogo';
 import { PhonePreview } from './PhonePreview';
 import { AboutPage } from './PublicProfileView';
 import { PLATFORM_META, SocialIcon } from './SocialIcon';
 import { isReservedHandle, normalizeAccentText } from '../utils/handles';
 
-const THEMES: ThemeId[] = ['minimal', 'midnight'];
+const THEMES = ALL_THEMES;
 
 function getDuplicateLinkIds(links: SocialLink[]): Set<string> {
   const byKey = new Map<string, string[]>();
@@ -282,10 +283,7 @@ export function OnboardingWizard({
         {/* Top bar: Brand + Progress */}
         <div className="mb-8">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span className="flex items-center gap-2 font-bold tracking-tight text-[#0f172a]">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#0f172a]" />
-              eazzzyconnect.
-            </span>
+            <BrandLogo variant="black" size="sm" />
             <span className="rounded-full bg-[#f1f5f9] px-3 py-1 text-[11px] font-semibold text-[#0f172a]">
               Step {step + 1} of {TOTAL_STEPS}
             </span>
@@ -552,7 +550,7 @@ export function OnboardingWizard({
                     Choose your theme &amp; layout
                   </h1>
                   <p className="mt-2 text-sm text-[#5c6778]">
-                    Pick light or dark mode and how your photo appears at the top of your page.
+                    Pick from 8 curated color themes and choose how your photo appears at the top of your page.
                   </p>
                 </div>
 
@@ -560,46 +558,46 @@ export function OnboardingWizard({
                   <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Page Theme
                   </p>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
                     {THEMES.map((id) => {
                       const t = THEME_STYLES[id];
                       const active = (profile.theme || 'minimal') === id;
-                      const isDark = id === 'midnight';
+                      const isDark = t.isDark;
                       return (
                         <button
                           key={id}
                           type="button"
                           onClick={() => update('theme', id)}
-                          className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${active
-                              ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          className={`rounded-2xl border p-3 text-left transition cursor-pointer ${active
+                            ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
                             }`}
                         >
                           <div
-                            className={`mb-2.5 flex h-12 w-full items-center justify-between rounded-xl border px-3 ${t.bg} ${isDark ? 'border-white/10 text-white' : 'border-slate-200 text-[#0f172a]'
+                            className={`mb-2 flex h-10 w-full items-center justify-between rounded-xl border px-2.5 ${t.bg} ${isDark ? 'border-white/10 text-white' : 'border-slate-200 text-[#0f172a]'
                               }`}
                           >
                             {isDark ? (
-                              <Moon className="h-4 w-4 text-zinc-300" />
+                              <Moon className="h-3.5 w-3.5 opacity-80" />
                             ) : (
-                              <Sun className="h-4 w-4 text-amber-500" />
+                              <Sun className="h-3.5 w-3.5 text-amber-500" />
                             )}
                             <div className="flex flex-col items-end gap-1">
                               <span
-                                className={`h-1.5 w-10 rounded-full ${isDark ? 'bg-white/70' : 'bg-slate-800/70'
+                                className={`h-1.5 w-9 rounded-full ${isDark ? 'bg-white/70' : 'bg-slate-800/70'
                                   }`}
                               />
                               <span
-                                className={`h-1.5 w-6 rounded-full ${isDark ? 'bg-white/30' : 'bg-slate-400/50'
+                                className={`h-1.5 w-5 rounded-full ${isDark ? 'bg-white/30' : 'bg-slate-400/50'
                                   }`}
                               />
                             </div>
                           </div>
-                          <span className="block text-sm font-semibold text-[#0f172a]">
-                            {isDark ? 'Dark' : 'Light'}
+                          <span className="block truncate text-xs font-semibold text-[#0f172a]">
+                            {t.name}
                           </span>
-                          <span className="mt-0.5 block text-xs text-slate-500">
-                            {isDark ? 'Sleek dark surface' : 'Clean light paper'}
+                          <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                            {t.desc}
                           </span>
                         </button>
                       );
@@ -630,8 +628,8 @@ export function OnboardingWizard({
                             )
                           }
                           className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${active
-                              ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
+                            ? 'border-[#0f172a] bg-[#eef3f8]/60 ring-1 ring-[#0f172a]'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
                             }`}
                         >
                           {/* Mini wireframe preview */}
@@ -717,14 +715,12 @@ export function OnboardingWizard({
                           aria-checked={profile.showCover !== false}
                           aria-label="Show cover banner"
                           onClick={() => update('showCover', profile.showCover === false)}
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition cursor-pointer ${
-                            profile.showCover !== false ? 'bg-[#0f172a]' : 'bg-slate-300'
-                          }`}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition cursor-pointer ${profile.showCover !== false ? 'bg-[#0f172a]' : 'bg-slate-300'
+                            }`}
                         >
                           <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition ${
-                              profile.showCover !== false ? 'translate-x-6' : 'translate-x-1'
-                            }`}
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition ${profile.showCover !== false ? 'translate-x-6' : 'translate-x-1'
+                              }`}
                           />
                         </button>
                       </div>
@@ -750,11 +746,10 @@ export function OnboardingWizard({
                       <button
                         type="button"
                         onClick={() => setPreviewDevice('mobile')}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                          previewDevice === 'mobile'
-                            ? 'bg-[#0f172a] text-white'
-                            : 'text-slate-600 hover:text-[#0f172a]'
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${previewDevice === 'mobile'
+                          ? 'bg-[#0f172a] text-white'
+                          : 'text-slate-600 hover:text-[#0f172a]'
+                          }`}
                       >
                         <Smartphone className="h-3 w-3" />
                         Mobile
@@ -762,11 +757,10 @@ export function OnboardingWizard({
                       <button
                         type="button"
                         onClick={() => setPreviewDevice('web')}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                          previewDevice === 'web'
-                            ? 'bg-[#0f172a] text-white'
-                            : 'text-slate-600 hover:text-[#0f172a]'
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${previewDevice === 'web'
+                          ? 'bg-[#0f172a] text-white'
+                          : 'text-slate-600 hover:text-[#0f172a]'
+                          }`}
                       >
                         <Monitor className="h-3 w-3" />
                         Web
@@ -899,8 +893,8 @@ export function OnboardingWizard({
                       <div
                         key={link.id}
                         className={`rounded-xl border p-2.5 transition ${isDuplicate
-                            ? 'border-amber-300 bg-amber-50/50'
-                            : 'border-slate-200/80 bg-white'
+                          ? 'border-amber-300 bg-amber-50/50'
+                          : 'border-slate-200/80 bg-white'
                           }`}
                       >
                         <div className="flex items-center gap-2">
@@ -921,8 +915,8 @@ export function OnboardingWizard({
                               }
                               placeholder={`Label (e.g. ${PLATFORM_META[link.platform].label} - Work)`}
                               className={`w-full min-w-0 rounded-xl border px-3 py-2 text-xs font-medium text-[#0f172a] outline-none focus:bg-white ${isDuplicate
-                                  ? 'border-amber-400 bg-white focus:border-amber-500'
-                                  : 'border-slate-200 bg-slate-50/70 focus:border-[#2563eb]'
+                                ? 'border-amber-400 bg-white focus:border-amber-500'
+                                : 'border-slate-200 bg-slate-50/70 focus:border-[#2563eb]'
                                 }`}
                             />
                             <input
