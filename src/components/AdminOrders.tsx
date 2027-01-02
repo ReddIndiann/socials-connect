@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   AlertCircle,
   ArrowLeft,
@@ -17,6 +18,7 @@ import {
   PauseCircle,
   Phone,
   Plus,
+  QrCode,
   Save,
   Search,
   Settings,
@@ -29,7 +31,7 @@ import {
 } from 'lucide-react';
 import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { NFC_PRODUCTS } from '../data/mockProfiles';
+import { ALL_THEMES, NFC_PRODUCTS, THEME_STYLES } from '../data/mockProfiles';
 import { getInitials } from './ImageCropModal';
 import {
   AppSettingsConfig,
@@ -292,9 +294,47 @@ export function AdminOrders({
   });
 
   const [draft, setDraft] = useState<UserProfile>(() => createCleanAdminDraft());
+  const [draftQrDataUrl, setDraftQrDataUrl] = useState('');
+  const [qrModalProfile, setQrModalProfile] = useState<{
+    profile: UserProfile;
+    url: string;
+    qrDataUrl: string;
+  } | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savedUrl, setSavedUrl] = useState('');
   const [saveError, setSaveError] = useState('');
+
+  const draftCleanHandle = (draft.handle || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+  const draftNfcUrl = draftCleanHandle
+    ? `${(appSettings.nfcBaseUrl || 'https://eazzzyconnect.com').replace(/\/+$/, '')}/?u=${draftCleanHandle}`
+    : '';
+
+  useEffect(() => {
+    if (!draftNfcUrl) {
+      setDraftQrDataUrl('');
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(draftNfcUrl, { width: 320, margin: 1 })
+      .then((dataUrl) => {
+        if (!cancelled) setDraftQrDataUrl(dataUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setDraftQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftNfcUrl]);
+
+  const openUserQrModal = async (p: UserProfile, url: string) => {
+    try {
+      const qrDataUrl = await QRCode.toDataURL(url, { width: 360, margin: 1 });
+      setQrModalProfile({ profile: p, url, qrDataUrl });
+    } catch {
+      setQrModalProfile({ profile: p, url, qrDataUrl: '' });
+    }
+  };
 
   const handleCopy = async (id: string, url: string) => {
     await navigator.clipboard.writeText(url);
@@ -1182,6 +1222,15 @@ export function AdminOrders({
                         </button>
                         <button
                           type="button"
+                          onClick={() => void openUserQrModal(p, url)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#CBD7E8] bg-white px-3 py-2 text-xs font-semibold text-[#021849] hover:bg-[#EAF0F8] cursor-pointer"
+                          title="View & download QR code"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          QR
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => {
                             setDraft({ ...p });
                             setTab('create');
@@ -1515,9 +1564,9 @@ export function AdminOrders({
                   onChange={(e) => setDraft({ ...draft, theme: e.target.value as ThemeId })}
                   className="w-full rounded-xl border border-[#CBD7E8] bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#021849] outline-none"
                 >
-                  {(['minimal', 'midnight'] as ThemeId[]).map((id) => (
+                  {ALL_THEMES.map((id) => (
                     <option key={id} value={id}>
-                      {id === 'minimal' ? 'Light (White)' : 'Dark'}
+                      {THEME_STYLES[id].name} — {THEME_STYLES[id].desc}
                     </option>
                   ))}
                 </select>
@@ -1615,14 +1664,79 @@ export function AdminOrders({
               </button>
             </form>
 
-            {/* Right: Live Preview */}
+            {/* Right: QR Code + Live Preview */}
             <div className="lg:col-span-5">
-              <div className="lg:sticky lg:top-24 rounded-3xl border border-[#D6E0EE] bg-[#EAF0F8]/60 p-5 sm:p-6 flex flex-col items-center">
-                <span className="mb-4 font-mono-tech text-[10px] tracking-widest uppercase text-[#4A5D7A]">
-                  Customer Preview
-                </span>
-                <div className="w-full overflow-hidden rounded-2xl border border-[#D6E0EE] shadow-sm">
-                  <AboutPage profile={draft} frame />
+              <div className="lg:sticky lg:top-24 space-y-5">
+                {/* Printable QR Code & NFC Link */}
+                <div className="rounded-3xl border border-[#D6E0EE] bg-white p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="flex items-center gap-1.5 font-display text-sm font-bold text-[#021849]">
+                        <QrCode className="h-4 w-4 text-[#2563eb]" />
+                        NFC Link &amp; Printable QR Code
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#4A5D7A]">
+                        Updates live as you enter a handle. Ready for card printing.
+                      </p>
+                    </div>
+                  </div>
+
+                  {draftQrDataUrl && draftNfcUrl ? (
+                    <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#D6E0EE] bg-[#F4F7FB]/80 p-4 sm:flex-row">
+                      <img
+                        src={draftQrDataUrl}
+                        alt={`QR code for @${draftCleanHandle}`}
+                        className="h-28 w-28 shrink-0 rounded-xl border border-[#D6E0EE] bg-white p-2 shadow-2xs"
+                      />
+                      <div className="min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
+                        <p className="truncate font-mono-tech text-xs font-semibold text-[#021849]">
+                          {draftNfcUrl}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                          <a
+                            href={draftQrDataUrl}
+                            download={`${draftCleanHandle}-qr.png`}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#021849] px-3 py-2 text-xs font-semibold text-white hover:bg-[#072466]"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            Download QR
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy('draft-nfc', draftNfcUrl)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD7E8] bg-white px-3 py-2 text-xs font-semibold text-[#021849] hover:bg-[#EAF0F8] cursor-pointer"
+                          >
+                            {copiedId === 'draft-nfc' ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                Copy Link
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-[#CBD7E8] bg-[#F4F7FB]/70 px-4 py-6 text-center text-xs text-[#4A5D7A]">
+                      Enter a <span className="font-semibold text-[#021849]">Handle</span> on the
+                      left to generate this user&apos;s scannable QR code and NFC link.
+                    </div>
+                  )}
+                </div>
+
+                {/* Live Customer Profile Preview */}
+                <div className="rounded-3xl border border-[#D6E0EE] bg-[#EAF0F8]/60 p-5 sm:p-6 flex flex-col items-center">
+                  <span className="mb-4 font-mono-tech text-[10px] tracking-widest uppercase text-[#4A5D7A]">
+                    Customer Preview
+                  </span>
+                  <div className="w-full overflow-hidden rounded-2xl border border-[#D6E0EE] shadow-sm">
+                    <AboutPage profile={draft} frame />
+                  </div>
                 </div>
               </div>
             </div>
@@ -2057,6 +2171,81 @@ export function AdminOrders({
           </div>
         </div>
       )}
+      {/* User QR Code Modal */}
+      {qrModalProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="User QR Code"
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
+            <div className="flex items-start justify-between gap-2 text-left">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#0f172a]">
+                  {qrModalProfile.profile.displayName || `@${qrModalProfile.profile.handle}`}
+                </h3>
+                <p className="font-mono-tech text-xs text-slate-500">
+                  @{qrModalProfile.profile.handle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrModalProfile(null)}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                aria-label="Close QR modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {qrModalProfile.qrDataUrl && (
+              <div className="mt-5 flex justify-center">
+                <img
+                  src={qrModalProfile.qrDataUrl}
+                  alt={`QR code for @${qrModalProfile.profile.handle}`}
+                  className="h-52 w-52 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs"
+                />
+              </div>
+            )}
+
+            <p className="mt-4 truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono-tech text-[11px] text-slate-600">
+              {qrModalProfile.url}
+            </p>
+
+            <div className="mt-5 flex items-center gap-2.5">
+              {qrModalProfile.qrDataUrl && (
+                <a
+                  href={qrModalProfile.qrDataUrl}
+                  download={`${qrModalProfile.profile.handle || 'profile'}-qr.png`}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0f172a] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1e293b]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download QR
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => handleCopy(`qr-${qrModalProfile.profile.handle}`, qrModalProfile.url)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                {copiedId === `qr-${qrModalProfile.profile.handle}` ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Link
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Delete Profile Confirmation Modal */}
       {pendingDeleteProfile && (
         <div

@@ -1191,30 +1191,102 @@ export function App() {
 
       {/* Footer */}
       {!isStandaloneTap && !isAdminShell && view !== 'auth' && (
-        <footer className="border-t border-[#e6ebf2] bg-gray-100 py-10 text-sm text-[#5c6778]">
+        <footer
+          className={
+            view === 'landing'
+              ? 'border-t border-white/10 bg-[#09090b] py-12 text-sm text-zinc-400'
+              : 'border-t border-[#e6ebf2] bg-gray-100 py-10 text-sm text-[#5c6778]'
+          }
+        >
           <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 sm:flex-row sm:justify-between sm:px-6">
             <div>
-              <BrandLogo variant="black" size="sm" />
+              <BrandLogo variant={view === 'landing' ? 'white' : 'black'} size="sm" />
               <p className="mt-2 text-xs">© {new Date().getFullYear()} eazzzyconnect</p>
             </div>
             <div className="flex flex-wrap gap-10 sm:gap-12">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#1a2332]">Product</p>
+                <p
+                  className={`text-xs font-semibold uppercase tracking-wider ${
+                    view === 'landing' ? 'text-white' : 'text-[#1a2332]'
+                  }`}
+                >
+                  Product
+                </p>
                 <div className="mt-3 flex flex-col items-start gap-2">
-                  <button type="button" onClick={() => goSection('cards')} className="hover:text-[#1a2332] cursor-pointer">NFC Cards</button>
-                  <button type="button" onClick={() => goSection('features')} className="hover:text-[#1a2332] cursor-pointer">Features</button>
-                  <button type="button" onClick={() => goSection('teams')} className="hover:text-[#1a2332] cursor-pointer">For Teams</button>
-                  <button type="button" onClick={() => goSection('faq')} className="hover:text-[#1a2332] cursor-pointer">FAQ</button>
-                  <button type="button" onClick={openBuilder} className="hover:text-[#1a2332] cursor-pointer">Your page</button>
+                  <button
+                    type="button"
+                    onClick={() => goSection('cards')}
+                    className={
+                      view === 'landing'
+                        ? 'hover:text-white cursor-pointer'
+                        : 'hover:text-[#1a2332] cursor-pointer'
+                    }
+                  >
+                    NFC Cards
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goSection('features')}
+                    className={
+                      view === 'landing'
+                        ? 'hover:text-white cursor-pointer'
+                        : 'hover:text-[#1a2332] cursor-pointer'
+                    }
+                  >
+                    Features
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goSection('teams')}
+                    className={
+                      view === 'landing'
+                        ? 'hover:text-white cursor-pointer'
+                        : 'hover:text-[#1a2332] cursor-pointer'
+                    }
+                  >
+                    For Teams
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goSection('faq')}
+                    className={
+                      view === 'landing'
+                        ? 'hover:text-white cursor-pointer'
+                        : 'hover:text-[#1a2332] cursor-pointer'
+                    }
+                  >
+                    FAQ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openBuilder}
+                    className={
+                      view === 'landing'
+                        ? 'hover:text-white cursor-pointer'
+                        : 'hover:text-[#1a2332] cursor-pointer'
+                    }
+                  >
+                    Your page
+                  </button>
                 </div>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#1a2332]">Support</p>
+                <p
+                  className={`text-xs font-semibold uppercase tracking-wider ${
+                    view === 'landing' ? 'text-white' : 'text-[#1a2332]'
+                  }`}
+                >
+                  Support
+                </p>
                 <div className="mt-3 flex flex-col items-start gap-2">
                   <button
                     type="button"
                     onClick={() => setSupportOpen(true)}
-                    className="hover:text-[#1a2332] cursor-pointer"
+                    className={
+                      view === 'landing'
+                        ? 'hover:text-white cursor-pointer'
+                        : 'hover:text-[#1a2332] cursor-pointer'
+                    }
                   >
                     Contact Support
                   </button>
@@ -1223,7 +1295,7 @@ export function App() {
                       href={`https://wa.me/${appSettings.supportWhatsapp.replace(/[^\d]/g, '')}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="hover:text-[#1a2332]"
+                      className={view === 'landing' ? 'hover:text-white' : 'hover:text-[#1a2332]'}
                     >
                       WhatsApp
                     </a>
@@ -1231,7 +1303,7 @@ export function App() {
                   {appSettings.supportEmail && (
                     <a
                       href={`mailto:${appSettings.supportEmail}`}
-                      className="hover:text-[#1a2332]"
+                      className={view === 'landing' ? 'hover:text-white' : 'hover:text-[#1a2332]'}
                     >
                       {appSettings.supportEmail}
                     </a>
@@ -1239,15 +1311,49 @@ export function App() {
                 </div>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#1a2332]">Account</p>
+                <p
+                  className={`text-xs font-semibold uppercase tracking-wider ${
+                    view === 'landing' ? 'text-white' : 'text-[#1a2332]'
+                  }`}
+                >
+                  Account
+                </p>
                 <div className="mt-3 flex flex-col items-start gap-2">
                   {user ? (
-                    <button type="button" onClick={handleLogout} className="hover:text-[#1a2332] cursor-pointer">Sign Out</button>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className={
+                        view === 'landing'
+                          ? 'hover:text-white cursor-pointer'
+                          : 'hover:text-[#1a2332] cursor-pointer'
+                      }
+                    >
+                      Sign Out
+                    </button>
                   ) : (
-                    <button type="button" onClick={openLogin} className="hover:text-[#1a2332] cursor-pointer">Log In</button>
+                    <button
+                      type="button"
+                      onClick={openLogin}
+                      className={
+                        view === 'landing'
+                          ? 'hover:text-white cursor-pointer'
+                          : 'hover:text-[#1a2332] cursor-pointer'
+                      }
+                    >
+                      Log In
+                    </button>
                   )}
                   {isCurrentUserAdmin && (
-                    <button type="button" onClick={() => setView('admin')} className="hover:text-[#1a2332] cursor-pointer">
+                    <button
+                      type="button"
+                      onClick={() => setView('admin')}
+                      className={
+                        view === 'landing'
+                          ? 'hover:text-white cursor-pointer'
+                          : 'hover:text-[#1a2332] cursor-pointer'
+                      }
+                    >
                       Admin Console{orders.length > 0 ? ` (${orders.length})` : ''}
                     </button>
                   )}
